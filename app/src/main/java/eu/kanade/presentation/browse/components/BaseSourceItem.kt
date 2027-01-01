@@ -25,7 +25,7 @@ fun BaseSourceItem(
     modifier: Modifier = Modifier,
     showLanguageInContent: Boolean = true,
     onClickItem: () -> Unit = {},
-    onLongClickItem: () -> Unit = {},
+    onLongClickItem: (() -> Unit)? = null,
     icon: @Composable RowScope.(Source) -> Unit = defaultIcon,
     action: @Composable RowScope.(Source) -> Unit = {},
     content: @Composable RowScope.(Source, String?) -> Unit = defaultContent,

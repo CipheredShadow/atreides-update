@@ -54,17 +54,14 @@ abstract class SearchViewModel(
 
     private val enabledLanguages = sourcePreferences.enabledLanguages.get()
     private val disabledSources = sourcePreferences.disabledSources.get()
-    protected val pinnedSources = sourcePreferences.pinnedSources.get()
 
     private var lastQuery: String? = null
-    private var lastSourceFilter: SourceFilter? = null
 
     protected var extensionFilter: String? = null
 
     open val sortComparator = { map: Map<Source, SearchItemResult> ->
         compareBy<Source>(
             { (map[it] as? SearchItemResult.Success)?.isEmpty ?: true },
-            { "${it.id}" !in pinnedSources },
             { "${it.name.lowercase()} (${it.legacyLang})" },
         )
     }
@@ -92,12 +89,7 @@ abstract class SearchViewModel(
         return sourceManager.getAll()
             .filter { it.legacyLang in enabledLanguages || it.isFileBased() || it.id in NovelSourceIds }
             .filter { "${it.id}" !in disabledSources }
-            .sortedWith(
-                compareBy(
-                    { "${it.id}" !in pinnedSources },
-                    { "${it.name.lowercase()} (${it.legacyLang})" },
-                ),
-            )
+            .sortedBy { "${it.name.lowercase()} (${it.legacyLang})" }
     }
 
     private suspend fun getSelectedSources(): List<Source> {
@@ -118,26 +110,19 @@ abstract class SearchViewModel(
         state.update { it.copy(searchQuery = query) }
     }
 
-    fun setSourceFilter(filter: SourceFilter) {
-        state.update { it.copy(sourceFilter = filter) }
-        search()
-    }
-
     fun toggleFilterResults() {
         preferences.globalSearchFilterState.toggle()
     }
 
     fun search() {
         val query = state.value.searchQuery
-        val sourceFilter = state.value.sourceFilter
 
         if (query.isNullOrBlank()) return
 
         val sameQuery = this.lastQuery == query
-        if (sameQuery && this.lastSourceFilter == sourceFilter) return
+        if (sameQuery) return
 
         this.lastQuery = query
-        this.lastSourceFilter = sourceFilter
 
         searchJob?.cancel()
 
@@ -227,7 +212,6 @@ abstract class SearchViewModel(
     data class State(
         val from: Manga? = null,
         val searchQuery: String? = null,
-        val sourceFilter: SourceFilter = SourceFilter.PinnedOnly,
         val onlyShowHasResults: Boolean = false,
         val items: Map<Source, SearchItemResult> = mapOf(),
         val dialog: Dialog? = null,
@@ -240,11 +224,6 @@ abstract class SearchViewModel(
     sealed interface Dialog {
         data class Migrate(val target: Manga, val current: Manga) : Dialog
     }
-}
-
-enum class SourceFilter {
-    All,
-    PinnedOnly,
 }
 
 sealed interface SearchItemResult {

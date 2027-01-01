@@ -10,7 +10,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.ResultEffect
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.browse.DiscoverScreen
-import eu.kanade.presentation.browse.SourceOptionsDialog
 import eu.kanade.tachiyomi.ui.browse.source.SourcesViewModel
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -36,26 +35,10 @@ fun BrowseTab() {
         snackbarHostState = snackbarHostState,
         onSearch = { navigator.push(GlobalSearchRoute()) },
         onOpenSource = { source, listing -> navigator.push(BrowseSourceRoute(source.id, listing.query)) },
-        onLongClickSource = viewModel::showSourceDialog,
         onOpenExtensions = { showNovels -> navigator.push(ExtensionsRoute(showNovels)) },
         onFilter = { navigator.push(SourcesFilterRoute) },
         onMigrate = { navigator.push(MigrateSourcesRoute) },
     )
-
-    state.dialog?.let { dialog ->
-        SourceOptionsDialog(
-            source = dialog.source,
-            onClickPin = {
-                viewModel.togglePin(dialog.source)
-                viewModel.closeDialog()
-            },
-            onClickDisable = {
-                viewModel.toggleSource(dialog.source)
-                viewModel.closeDialog()
-            },
-            onDismiss = viewModel::closeDialog,
-        )
-    }
 
     val internalError = stringResource(MR.strings.internal_error)
     LaunchedEffect(viewModel) {

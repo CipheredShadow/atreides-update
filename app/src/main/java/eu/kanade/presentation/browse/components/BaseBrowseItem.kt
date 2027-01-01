@@ -14,7 +14,7 @@ import tachiyomi.presentation.core.components.material.padding
 fun BaseBrowseItem(
     modifier: Modifier = Modifier,
     onClickItem: () -> Unit = {},
-    onLongClickItem: () -> Unit = {},
+    onLongClickItem: (() -> Unit)? = null,
     icon: @Composable RowScope.() -> Unit = {},
     action: @Composable RowScope.() -> Unit = {},
     content: @Composable RowScope.() -> Unit = {},

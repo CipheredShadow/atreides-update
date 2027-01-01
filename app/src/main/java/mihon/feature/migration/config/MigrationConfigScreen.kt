@@ -136,12 +136,6 @@ fun MigrationConfigScreen(mangaIds: List<Long>) {
                                     viewModel.toggleSelection(MigrationConfigViewModel.SelectionConfig.Enabled)
                                 },
                             ),
-                            AppBar.OverflowAction(
-                                title = stringResource(MR.strings.migrationConfigScreen_selectPinnedLabel),
-                                onClick = {
-                                    viewModel.toggleSelection(MigrationConfigViewModel.SelectionConfig.Pinned)
-                                },
-                            ),
                         ),
                     )
                 },
@@ -355,7 +349,6 @@ class MigrationConfigViewModel(
 
     private suspend fun initSources() {
         val languages = sourcePreferences.enabledLanguages.get()
-        val pinnedSources = sourcePreferences.pinnedSources.get().mapNotNull { it.toLongOrNull() }
         val includedSources = sourcePreferences.migrationSources.get()
         val disabledSources = sourcePreferences.disabledSources.get()
             .mapNotNull { it.toLongOrNull() }
@@ -375,7 +368,6 @@ class MigrationConfigViewModel(
                     source = source,
                     isSelected = when {
                         includedSources.isNotEmpty() -> source.id in includedSources
-                        pinnedSources.isNotEmpty() -> source.id in pinnedSources
                         else -> source.id !in disabledSources
                     },
                 )
@@ -396,13 +388,11 @@ class MigrationConfigViewModel(
     }
 
     fun toggleSelection(config: SelectionConfig) {
-        val pinnedSources = sourcePreferences.pinnedSources.get().mapNotNull { it.toLongOrNull() }
         val disabledSources = sourcePreferences.disabledSources.get().mapNotNull { it.toLongOrNull() }
         val isSelected: (Long) -> Boolean = {
             when (config) {
                 SelectionConfig.All -> true
                 SelectionConfig.None -> false
-                SelectionConfig.Pinned -> it in pinnedSources
                 SelectionConfig.Enabled -> it !in disabledSources
             }
         }
@@ -438,7 +428,6 @@ class MigrationConfigViewModel(
     enum class SelectionConfig {
         All,
         None,
-        Pinned,
         Enabled,
     }
 }

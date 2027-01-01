@@ -1,7 +1,5 @@
 package eu.kanade.presentation.browse
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -13,11 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -28,7 +24,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,9 +40,7 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.roundedfilled.Extension
-import mihon.icons.materialsymbols.roundedfilled.Keep
 import tachiyomi.domain.manga.model.ContentType
-import tachiyomi.domain.source.model.Pin
 import tachiyomi.domain.source.model.Source
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
@@ -56,7 +49,6 @@ import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.plus
-import tachiyomi.source.local.isFileBased
 
 @Composable
 fun DiscoverScreen(
@@ -64,7 +56,6 @@ fun DiscoverScreen(
     snackbarHostState: SnackbarHostState,
     onSearch: () -> Unit,
     onOpenSource: (Source, Listing) -> Unit,
-    onLongClickSource: (Source) -> Unit,
     onOpenExtensions: (showNovels: Boolean) -> Unit,
     onFilter: () -> Unit,
     onMigrate: () -> Unit,
@@ -102,17 +93,17 @@ fun DiscoverScreen(
 
             item(key = "books") {
                 SectionTitle(MR.strings.discover_your_books)
-                BookTiles(state.books, onClick = { onOpenSource(it, Listing.Popular) }, onLongClickSource)
+                BookTiles(state.books, onClick = { onOpenSource(it, Listing.Popular) })
             }
 
             state.lastUsed?.let { source ->
                 item(key = "last-used") {
                     SectionTitle(MR.strings.last_used_source)
-                    SourceRow(source, onOpenSource, onLongClickSource)
+                    SourceRow(source, onOpenSource)
                 }
             }
-            sources(ContentType.Novel, state.novels, onOpenSource, onLongClickSource) { onOpenExtensions(true) }
-            sources(ContentType.Manga, state.manga, onOpenSource, onLongClickSource) { onOpenExtensions(false) }
+            sources(ContentType.Novel, state.novels, onOpenSource) { onOpenExtensions(true) }
+            sources(ContentType.Manga, state.manga, onOpenSource) { onOpenExtensions(false) }
         }
     }
 }
@@ -121,12 +112,11 @@ private fun LazyListScope.sources(
     type: ContentType,
     sources: List<Source>,
     onOpenSource: (Source, Listing) -> Unit,
-    onLongClickSource: (Source) -> Unit,
     onAdd: () -> Unit,
 ) {
     item(key = "title-$type") { SectionTitle(type.libraryTitleRes) }
     items(sources, key = { "source-${it.id}" }) { source ->
-        SourceRow(source, onOpenSource, onLongClickSource, Modifier.animateItem())
+        SourceRow(source, onOpenSource, Modifier.animateItem())
     }
     if (sources.isEmpty()) {
         item(key = "add-$type") { AddExtension(onClick = onAdd) }
@@ -171,7 +161,7 @@ private fun SectionTitle(title: StringResource) {
 }
 
 @Composable
-private fun BookTiles(sources: List<Source>, onClick: (Source) -> Unit, onLongClick: (Source) -> Unit) {
+private fun BookTiles(sources: List<Source>, onClick: (Source) -> Unit) {
     Column(
         modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium),
         verticalArrangement = Arrangement.spacedBy(TILE_SPACING),
@@ -182,7 +172,7 @@ private fun BookTiles(sources: List<Source>, onClick: (Source) -> Unit, onLongCl
                 horizontalArrangement = Arrangement.spacedBy(TILE_SPACING),
             ) {
                 row.forEach { source ->
-                    BookTile(source, { onClick(source) }, { onLongClick(source) }, Modifier.weight(1f).fillMaxHeight())
+                    BookTile(source, { onClick(source) }, Modifier.weight(1f).fillMaxHeight())
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
@@ -191,11 +181,11 @@ private fun BookTiles(sources: List<Source>, onClick: (Source) -> Unit, onLongCl
 }
 
 @Composable
-private fun BookTile(source: Source, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun BookTile(source: Source, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.large)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        onClick = onClick,
+        modifier = modifier,
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
@@ -217,23 +207,13 @@ private fun BookTile(source: Source, onClick: () -> Unit, onLongClick: () -> Uni
 private fun SourceRow(
     source: Source,
     onOpen: (Source, Listing) -> Unit,
-    onLongClick: (Source) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BaseSourceItem(
         source = source,
         modifier = modifier,
         onClickItem = { onOpen(source, Listing.Popular) },
-        onLongClickItem = { onLongClick(source) },
         action = {
-            if (Pin.Actual in source.pin) {
-                Icon(
-                    imageVector = MaterialSymbols.RoundedFilled.Keep,
-                    contentDescription = stringResource(MR.strings.pinned_sources),
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.tertiary,
-                )
-            }
             if (source.supportsLatest) {
                 TextButton(onClick = { onOpen(source, Listing.Latest) }) {
                     Text(stringResource(MR.strings.latest))
@@ -263,40 +243,3 @@ private fun AddExtension(onClick: () -> Unit) {
 }
 
 private val TILE_SPACING = 12.dp
-
-@Composable
-fun SourceOptionsDialog(
-    source: Source,
-    onClickPin: () -> Unit,
-    onClickDisable: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        title = {
-            Text(text = source.visualName)
-        },
-        text = {
-            Column {
-                val textId = if (Pin.Pinned in source.pin) MR.strings.action_unpin else MR.strings.action_pin
-                Text(
-                    text = stringResource(textId),
-                    modifier = Modifier
-                        .clickable(onClick = onClickPin)
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp),
-                )
-                if (!source.isFileBased()) {
-                    Text(
-                        text = stringResource(MR.strings.action_disable),
-                        modifier = Modifier
-                            .clickable(onClick = onClickDisable)
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                    )
-                }
-            }
-        },
-        onDismissRequest = onDismiss,
-        confirmButton = {},
-    )
-}
