@@ -25,13 +25,17 @@ struct HomeView: View {
             page(.you) { YouView() }
         }
         .tint(Palette.primary)
-        .fullScreenCover(item: $library.openItem) { item in
-            switch item.format {
-            case .epub: TextReaderView(item: item, library: library)
-            case .pdf: PDFReaderView(item: item)
+        .fullScreenCover(item: $library.opened) { opened in
+            if opened.item.isPDF {
+                PDFReaderView(opened: opened) { library.url(of: opened.item) }
+            } else {
+                TextReaderView(opened, library: library) { item, _ in
+                    let url = library.url(of: item)
+                    return try await Task.detached { try EpubText(url: url) }.value
+                }
             }
         }
-        .alert("Couldn't add the book", isPresented: Binding(get: { library.problem != nil }, set: { _ in library.problem = nil })) {
+        .alert("Something went wrong", isPresented: Binding(get: { library.problem != nil }, set: { _ in library.problem = nil })) {
             Button("OK") {}
         } message: {
             Text(library.problem ?? "")

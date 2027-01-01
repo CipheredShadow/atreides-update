@@ -36,7 +36,7 @@ struct LibraryView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             CoverView(item: item)
                             Text(item.title).font(.subheadline.weight(.medium)).lineLimit(2).multilineTextAlignment(.leading)
-                            Text(item.finishedAt == nil ? "\(item.percent)% read" : "Finished")
+                            Text(item.progressText)
                                 .font(.caption).foregroundStyle(Palette.secondaryText)
                         }
                     }
@@ -66,15 +66,11 @@ struct LibraryView: View {
             }
         }
         Menu("Rate") {
-            ForEach(Array(stride(from: 5.0, through: 0.5, by: -0.5)), id: \.self) { stars in
-                Button("\(stars.formatted()) stars") { library.update(item.id) { $0.rating = stars } }
+            ForEach((1...10).reversed(), id: \.self) { half in
+                Button("\((Double(half) / 2).formatted()) stars") { library.update(item.id) { $0.halfStars = half } }
             }
         }
-        if item.finishedAt == nil {
-            Button("Mark as finished") { library.update(item.id) { $0.finishedAt = Date() } }
-        } else {
-            Button("Mark as not finished") { library.update(item.id) { $0.finishedAt = nil } }
-        }
+        Button(item.isFinished ? "Mark as not finished" : "Mark as finished") { library.setFinished(!item.isFinished, item) }
         Button("Remove", role: .destructive) { removing = item }
     }
 }

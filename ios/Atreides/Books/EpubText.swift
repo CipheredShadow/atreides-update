@@ -3,14 +3,8 @@ import SwiftSoup
 import ZIPFoundation
 
 /// Reads the text of an EPUB, one spine item at a time. Follows `EpubText.kt`.
-final class EpubText {
-    struct Section: Equatable {
-        let path: String
-        /// Its name in the table of contents, if it has one.
-        let title: String?
-        /// Size of the file, to tell how much of the book it is.
-        let size: Int
-    }
+final class EpubText: TextContent, @unchecked Sendable {
+    typealias Section = TextSection
 
     private let archive: Archive
     private let packagePath: String
@@ -42,7 +36,17 @@ final class EpubText {
         summary = try metadata("dc:description").first.map { try SwiftSoup.parse($0).text() }
     }
 
-    func data(at path: String) -> Data? { try? Self.data(path, in: archive) }
+    /// The archive has one position to read from.
+    private let lock = NSRecursiveLock()
+
+    func data(at path: String) -> Data? { lock.withLock { try? Self.data(path, in: archive) } }
+
+    func resource(at path: String) async -> Data? { data(at: path) }
+
+    func html(of section: Int) throws -> String {
+        let path = sections[section].path
+        return try document(at: path).map { try ReaderPage.sanitize($0, path: path) } ?? ""
+    }
 
     func document(at path: String) throws -> Document? {
         try data(at: path).map { try SwiftSoup.parse(Self.text($0)) }

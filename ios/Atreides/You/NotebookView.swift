@@ -11,7 +11,7 @@ struct HighlightRow: View {
                 .padding(.leading, 12)
                 .overlay(alignment: .leading) { highlight.tint.color.frame(width: 3) }
             if !highlight.note.isEmpty { Text(highlight.note) }
-            Text([library.items.first { $0.id == highlight.itemId }?.title, highlight.chapter].compactMap { $0 }.joined(separator: " · "))
+            Text([library.items.first { $0.id == highlight.itemId }?.title, highlight.place].compactMap { $0 }.joined(separator: " · "))
                 .font(.caption).foregroundStyle(Palette.secondaryText)
         }
     }

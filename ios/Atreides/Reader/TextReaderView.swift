@@ -8,6 +8,7 @@ struct TextReaderView: View {
 
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
     @StateObject private var model: TextReaderModel
     @State private var sheet: Sheet?
     @AppStorage("readerTheme") private var theme = ReaderStyle.Theme.paper
@@ -18,7 +19,7 @@ struct TextReaderView: View {
 
     private var style: ReaderStyle { .init(theme: theme, size: size, spacing: spacing, margin: margin, usesBookFont: usesBookFont) }
 
-    init(item: LibraryItem, library: LibraryStore) {
+    init(_ opened: OpenChapter, library: LibraryStore, load: @escaping TextReaderModel.Loader) {
         let saved = UserDefaults.standard
         let style = ReaderStyle(
             theme: saved.string(forKey: "readerTheme").flatMap(ReaderStyle.Theme.init) ?? .paper,
@@ -27,7 +28,7 @@ struct TextReaderView: View {
             margin: saved.object(forKey: "readerMargin") as? Double ?? 20,
             usesBookFont: saved.object(forKey: "readerBookFont") as? Bool ?? true
         )
-        _model = StateObject(wrappedValue: TextReaderModel(item: item, library: library, style: style))
+        _model = StateObject(wrappedValue: TextReaderModel(opened, library: library, style: style, load: load))
     }
 
     var body: some View {
@@ -35,8 +36,8 @@ struct TextReaderView: View {
             WebPage(view: model.webView)
                 .ignoresSafeArea(edges: .bottom)
                 .background(Color(UIColor(rgb: theme.colors.background)).ignoresSafeArea())
-                .overlay { if let problem = model.problem { Text(problem).padding() } }
-                .navigationTitle(model.names.indices.contains(model.place.section) ? model.names[model.place.section] : model.item.title)
+                .overlay { status }
+                .navigationTitle(model.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { buttons }
                 .toolbar(model.showsMenu ? .visible : .hidden, for: .navigationBar, .bottomBar)
@@ -57,8 +58,27 @@ struct TextReaderView: View {
             NavigationStack { DictionaryView(word: WordForms.term(in: model.definition ?? "")) }.presentationDetents([.medium, .large])
         }
         .sheet(item: $model.editing, onDismiss: model.paintHighlights) { HighlightEditor(highlight: $0) }
-        .onDisappear(perform: model.stopSpeaking)
-        .countsReadingTime()
+        .onAppear(perform: model.startTime)
+        .onDisappear {
+            model.stopSpeaking()
+            model.countTime()
+        }
+        .onChange(of: phase) { phase in phase == .active ? model.startTime() : model.countTime() }
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        if let problem = model.problem {
+            VStack(spacing: 16) {
+                Text(problem).multilineTextAlignment(.center)
+                Button("Try again", action: model.retry).buttonStyle(PrimaryButton())
+            }
+            .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Palette.background)
+        } else if model.isLoading {
+            ProgressView()
+        }
     }
 
     @ToolbarContentBuilder
@@ -72,17 +92,42 @@ struct TextReaderView: View {
         ToolbarItemGroup(placement: .bottomBar) {
             Button { sheet = .contents } label: { Image(systemName: "list.bullet") }.accessibilityLabel("Contents")
             Spacer()
-            Button { model.move(by: -1) } label: { Image(systemName: "chevron.left") }
-                .disabled(model.place.section == 0).accessibilityLabel("Previous chapter")
+            Button(action: model.moveBack) label: { Image(systemName: "chevron.left") }
+                .disabled(!model.hasPrevious).accessibilityLabel("Previous chapter")
             Text("\(model.total * 100 / TextProgress.maximum)% read").font(.caption).monospacedDigit()
-            Button { model.move(by: 1) } label: { Image(systemName: "chevron.right") }
-                .disabled(model.place.section + 1 >= model.names.count).accessibilityLabel("Next chapter")
+            Button(action: model.moveForward) label: { Image(systemName: "chevron.right") }
+                .disabled(!model.hasNext).accessibilityLabel("Next chapter")
             Spacer()
             Button { model.definition = "" } label: { Image(systemName: "character.book.closed") }.accessibilityLabel("Dictionary")
         }
     }
 
+    @ViewBuilder
     private var contents: some View {
+        if model.item.type == .book || model.chapters.count < 2 { sections } else { chapters }
+    }
+
+    private var chapters: some View {
+        NavigationStack {
+            ScrollViewReader { proxy in
+                List(model.chapters) { chapter in
+                    Button {
+                        model.openOther(chapter)
+                        sheet = nil
+                    } label: {
+                        Text(chapter.name).fontWeight(chapter.id == model.chapter.id ? .semibold : .regular)
+                            .foregroundStyle(chapter.id == model.chapter.id ? Palette.primary : Palette.text)
+                    }
+                    .id(chapter.id)
+                }
+                .onAppear { proxy.scrollTo(model.chapter.id, anchor: .center) }
+            }
+            .navigationTitle("Chapters")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private var sections: some View {
         let entries = TextContents.entries(of: model.names)
         let current = entries.last { $0.section <= model.place.section }?.section
         return NavigationStack {
@@ -144,7 +189,7 @@ private struct HighlightEditor: View {
                 Text(highlight.quote).font(.custom(BookFont.regular, size: 16, relativeTo: .body)).lineLimit(6)
                 TextField("Note", text: $highlight.note, axis: .vertical).lineLimit(3...8)
                 Picker("Color", selection: $highlight.tint) {
-                    ForEach(Highlight.Tint.allCases, id: \.self) { Text($0.rawValue.capitalized) }
+                    ForEach(Highlight.Tint.allCases, id: \.self) { Text($0.name) }
                 }
                 Button("Delete highlight", role: .destructive) {
                     library.remove(highlight)
@@ -155,7 +200,7 @@ private struct HighlightEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 Button("Save") {
-                    library.update(highlight)
+                    _ = library.save(highlight)
                     dismiss()
                 }
             }

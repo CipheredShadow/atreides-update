@@ -35,9 +35,9 @@ struct StatisticsView: View {
         List {
             LabeledContent("In your library", value: "\(library.items.count)")
             LabeledContent("Reading", value: "\(library.reading.count)")
-            LabeledContent("Finished", value: "\(library.items.filter { $0.finishedAt != nil }.count)")
-            LabeledContent("Time read", value: "\(library.totalMinutes / 60) h \(library.totalMinutes % 60) min")
-            LabeledContent("Days in a row", value: "\(library.streak)")
+            LabeledContent("Finished", value: "\(library.items.filter(\.isFinished).count)")
+            LabeledContent("Time read", value: "\(library.activity.totalMinutes / 60) h \(library.activity.totalMinutes % 60) min")
+            LabeledContent("Days in a row", value: "\(library.activity.streak())")
             LabeledContent("Highlights", value: "\(library.highlights.count)")
         }
         .scrollContentBackground(.hidden)

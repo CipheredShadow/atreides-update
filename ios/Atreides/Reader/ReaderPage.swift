@@ -18,8 +18,46 @@ enum ReaderPage {
         url.scheme == scheme ? EpubText.resolve("", String(url.absoluteString.dropFirst(base.count))) : nil
     }
 
+    private static let onlineImages = "online-images/"
+    private static let lazySources = ["data-src", "data-lazy-src", "data-original"]
+
     /// The body of the file at `path`, with only what is needed to read it.
     static func sanitize(_ document: Document, path: String) throws -> String {
+        try sanitize(
+            document,
+            image: { url(of: EpubText.resolve(path, try $0.attr("src"))) },
+            link: { link in
+                let target = try link.attr("href")
+                let fragment = target.firstIndex(of: "#").map { String(target[$0...]) } ?? ""
+                return url(of: EpubText.resolve(path, target)) + fragment
+            }
+        )
+    }
+
+    /// The body of a chapter from a site. Its images still go through the app.
+    static func sanitizeOnline(_ html: String, base: String) throws -> String {
+        let document = try SwiftSoup.parse(html, base)
+        // Sites that load images as they scroll into view have a placeholder where the address belongs
+        for image in try document.select("img").array() {
+            let lazy = try lazySources.map { try image.attr($0).trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
+            if let lazy { try image.attr("src", lazy) }
+        }
+        return try sanitize(
+            document,
+            image: { url(of: onlineImages + Data(try $0.absUrl("src").utf8).base64EncodedString().replacingOccurrences(of: "/", with: "_")) },
+            link: { try $0.absUrl("href") }
+        )
+    }
+
+    static func onlineImage(of path: String) -> URL? {
+        guard path.hasPrefix(onlineImages) else { return nil }
+        let encoded = path.dropFirst(onlineImages.count).replacingOccurrences(of: "_", with: "/")
+        return Data(base64Encoded: encoded).flatMap { URL(string: String(decoding: $0, as: UTF8.self)) }
+    }
+
+    private static func sanitize(
+        _ document: Document, image resolveImage: (Element) throws -> String, link resolveLink: (Element) throws -> String
+    ) throws -> String {
         // Covers are often an image inside an svg, which can also hold scripts
         for svg in try document.select("svg").array() {
             for image in try svg.select("image").array() {
@@ -32,13 +70,12 @@ enum ReaderPage {
         }
         for image in try document.select("img[src]").array() {
             let source = try image.attr("src")
-            if !source.hasPrefix("data:") { try image.attr("src", url(of: EpubText.resolve(path, source))) }
+            if !source.hasPrefix("data:") { try image.attr("src", resolveImage(image)) }
         }
         for link in try document.select("a[href]").array() {
             let target = try link.attr("href")
             if target.range(of: "^[a-zA-Z][a-zA-Z0-9+.-]*:", options: .regularExpression) != nil { continue }
-            let fragment = target.firstIndex(of: "#").map { String(target[$0...]) } ?? ""
-            try link.attr("href", url(of: EpubText.resolve(path, target)) + fragment)
+            try link.attr("href", resolveLink(link))
         }
         let settings = OutputSettings().prettyPrint(pretty: false)
         let html = try document.body()?.html() ?? ""
@@ -107,7 +144,7 @@ enum ReaderPage {
             .addAttributes("td", "align", "valign")
             .addAttributes("th", "align", "valign")
             .addProtocols("img", "src", "data", scheme)
-            .addProtocols("a", "href", scheme)
+            .addProtocols("a", "href", "http", "https", scheme)
     }
 }
 

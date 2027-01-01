@@ -4,42 +4,77 @@ import SwiftUI
 struct PDFReaderView: View {
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.dismiss) private var dismiss
-    @State private var page: Int
+    @State private var document: PDFDocument?
+    @State private var page = 0
+    @State private var problem: String?
     @State private var isDefining = false
-    let item: LibraryItem
+    let opened: OpenChapter
+    let getFile: () async throws -> URL
 
-    init(item: LibraryItem) {
-        self.item = item
-        _page = State(initialValue: item.page)
-    }
-
-    private var pageCount: Int { max(item.pageCount ?? 1, 1) }
+    private var pageCount: Int { max(document?.pageCount ?? 1, 1) }
 
     var body: some View {
         NavigationStack {
-            PDFPages(url: library.url(of: item), page: $page)
-                .ignoresSafeArea(edges: .bottom)
-                .navigationTitle(item.title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Close", action: { dismiss() }) }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { isDefining = true } label: { Image(systemName: "character.book.closed") }.accessibilityLabel("Dictionary")
-                    }
-                    ToolbarItem(placement: .bottomBar) { Text("Page \(page + 1) of \(pageCount)").font(.caption).monospacedDigit() }
+            Group {
+                if let document {
+                    PDFPages(document: document, page: $page).ignoresSafeArea(edges: .bottom)
+                } else if let problem {
+                    Text(problem).padding()
+                } else {
+                    ProgressView()
                 }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Palette.background)
+            .navigationTitle(opened.item.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close", action: { dismiss() }) }
+                ToolbarItem(placement: .primaryAction) {
+                    Button { isDefining = true } label: { Image(systemName: "character.book.closed") }.accessibilityLabel("Dictionary")
+                }
+                ToolbarItem(placement: .bottomBar) { Text("Page \(page + 1) of \(pageCount)").font(.caption).monospacedDigit() }
+            }
         }
         .tint(Palette.primary)
         .sheet(isPresented: $isDefining) { NavigationStack { DictionaryView() }.presentationDetents([.medium, .large]) }
+        .task { await open() }
         .onChange(of: page) { page in
-            library.setProgress(pageCount < 2 ? TextProgress.maximum : page * TextProgress.maximum / (pageCount - 1), of: item.id)
+            let progress = PageProgress.progress(of: page, count: pageCount)
+            library.setPlace(progress, isRead: progress >= TextProgress.maximum, of: opened.chapter)
         }
-        .countsReadingTime()
+        .countsReadingTime(of: opened.chapter)
+    }
+
+    private func open() async {
+        guard document == nil else { return }
+        do {
+            let file = try await getFile()
+            guard let found = PDFDocument(url: file), !found.isLocked else {
+                throw BookFile.Unreadable(errorDescription: "This PDF is damaged or locked with a password.")
+            }
+            let isReread = opened.chapter.isRead && opened.chapter.lastPlace >= TextProgress.maximum
+            page = isReread ? 0 : PageProgress.page(at: opened.chapter.lastPlace, count: found.pageCount)
+            document = found
+        } catch {
+            problem = error.localizedDescription
+        }
     }
 }
 
+/// Pages as progress through a book, which is out of `TextProgress.maximum`.
+enum PageProgress {
+    static func progress(of page: Int, count: Int) -> Int {
+        guard count > 1 else { return TextProgress.maximum }
+        // Rounded up, so that it gives the same page back
+        return (min(max(page, 0), count - 1) * TextProgress.maximum + count - 2) / (count - 1)
+    }
+
+    static func page(at progress: Int, count: Int) -> Int { min(max(progress, 0), TextProgress.maximum) * max(count - 1, 0) / TextProgress.maximum }
+}
+
 private struct PDFPages: UIViewRepresentable {
-    let url: URL
+    let document: PDFDocument
     @Binding var page: Int
 
     func makeUIView(context: Context) -> PDFView {
@@ -47,10 +82,10 @@ private struct PDFPages: UIViewRepresentable {
         view.backgroundColor = UIColor(Palette.background)
         view.displayDirection = .vertical
         view.autoScales = true
-        view.document = PDFDocument(url: url)
+        view.document = document
         let start = page
         DispatchQueue.main.async {
-            if start > 0, let first = view.document?.page(at: start) { view.go(to: first) }
+            if start > 0, let first = document.page(at: start) { view.go(to: first) }
             context.coordinator.observe(view)
         }
         return view
@@ -81,6 +116,7 @@ private struct ReadingTime: ViewModifier {
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.scenePhase) private var phase
     @State private var since: Date?
+    let chapter: Chapter
 
     func body(content: Content) -> some View {
         content
@@ -92,11 +128,11 @@ private struct ReadingTime: ViewModifier {
     }
 
     private func count() {
-        if let since { library.addReadingTime(Int(Date().timeIntervalSince(since))) }
+        if let since { library.addReadingTime(Int(Date().timeIntervalSince(since)), of: chapter) }
         since = nil
     }
 }
 
 extension View {
-    func countsReadingTime() -> some View { modifier(ReadingTime()) }
+    func countsReadingTime(of chapter: Chapter) -> some View { modifier(ReadingTime(chapter: chapter)) }
 }

@@ -18,8 +18,8 @@ struct TodayView: View {
                     .card()
                 }
                 HStack(spacing: 12) {
-                    figure("\(library.minutes(on: Date()))", "minutes today")
-                    figure("\(library.streak)", library.streak == 1 ? "day in a row" : "days in a row")
+                    figure("\(library.activity.minutes(on: Date()))", "minutes today")
+                    figure("\(library.activity.streak())", library.activity.streak() == 1 ? "day in a row" : "days in a row")
                 }
                 if library.reading.count > 1 {
                     Text("Also reading").font(.sectionTitle)
@@ -54,8 +54,8 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(item.title).font(.sectionTitle).lineLimit(3)
                 if let author = item.author { Text(author).font(.subheadline).foregroundStyle(Palette.secondaryText).lineLimit(1) }
-                ProgressView(value: Double(item.progress), total: Double(TextProgress.maximum))
-                Text("\(item.percent)% read").font(.caption).foregroundStyle(Palette.secondaryText)
+                ProgressView(value: Double(item.percent), total: 100)
+                Text(item.progressText).font(.caption).foregroundStyle(Palette.secondaryText)
                 Button("Continue") { library.open(item) }.buttonStyle(PrimaryButton())
             }
         }
