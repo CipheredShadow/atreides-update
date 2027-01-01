@@ -160,4 +160,35 @@ final class PluginTests: XCTestCase {
         print("PLUGINS loaded \(files.count - failures.count) of \(files.count)")
         XCTAssertEqual(failures, [])
     }
+
+    /// Sites can be down or refuse the computers this runs on, so one that works is enough.
+    @MainActor
+    func testReadsANovelFromItsSite() async throws {
+        let folder = URL(fileURLWithPath: "/tmp/novel-plugins")
+        let listings = try? JSONDecoder().decode([NovelListing].self, from: Data(contentsOf: URL(fileURLWithPath: "/tmp/plugins.json")))
+        try XCTSkipIf(listings == nil, "No plugins to read with")
+        var hasRead = false
+        for id in ["royalroad", "yomou.syosetu", "scribblehub", "novelbin", "FWN.com", "novelfull"] {
+            guard let listing = listings?.first(where: { $0.id.lowercased() == id.lowercased() }) else {
+                print("PLUGINS live \(id): not in the list")
+                continue
+            }
+            let novels = NovelStore(library: LibraryStore(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+            do {
+                try await novels.install(listing, source: String(contentsOf: folder.appendingPathComponent("\(listing.id).js"), encoding: .utf8))
+                let source = NovelSourceId.of(listing.id)
+                let found = try await novels.novels(of: source, .popular, page: 1)
+                let item = try novels.library.database.keep(XCTUnwrap(found.first))
+                novels.library.setInLibrary(true, item)
+                _ = try await novels.update(item)
+                let chapter = try XCTUnwrap(novels.library.nextChapter(of: try XCTUnwrap(novels.library.item(item.id))))
+                let text = TextSearch.text(of: try await novels.text(of: chapter, source: source).html(of: 0))
+                print("PLUGINS live \(id): \(found.count) novels, \(novels.library.chapters(of: item).count) chapters, \(text.count) letters")
+                hasRead = hasRead || text.count > 200
+            } catch {
+                print("PLUGINS live \(id): \(error.localizedDescription)")
+            }
+        }
+        XCTAssertTrue(hasRead)
+    }
 }

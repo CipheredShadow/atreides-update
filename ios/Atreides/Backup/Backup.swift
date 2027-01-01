@@ -1,6 +1,7 @@
 import Foundation
 
-/// Backups in the format of Mihon and Atreides on Android (`.tachibk`), with the same field numbers.
+/// Backups in the format of Mihon and Atreides on Android (`.tachibk`), with the same field numbers. Android leaves out
+/// values that are their default, so a number that is missing is 0.
 struct Backup {
     struct Summary: Equatable {
         var titles = 0
@@ -61,19 +62,19 @@ struct Backup {
         try database.update(item)
 
         var ids = Dictionary(try database.chapters(of: item.id).map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
-        for (position, saved) in try title.messages(16).enumerated() {
+        for saved in try title.messages(16) {
             guard let url = saved.text(1) else { continue }
             let (isRead, isBookmarked, place) = (saved.bool(4) ?? false, saved.bool(5) ?? false, max(saved.int(6) ?? 0, 0))
             if let known = ids[url] {
                 if !known.isRead { try database.setPlace(max(place, known.lastPlace), isRead: isRead, of: known.id) }
                 if isBookmarked { try database.setBookmarked(true, of: known.id) }
             } else {
-                let number = saved.text(15).flatMap(Double.init) ?? saved.float(9)
+                let number = saved.text(15).flatMap(Double.init) ?? saved.float(9) ?? 0
                 var chapter = Chapter(
                     itemId: item.id, url: url, name: saved.text(2) ?? url, scanlator: saved.text(3) ?? saved.texts(16).first,
                     // Written with less precision than it is kept in
-                    number: number.flatMap { $0 < 0 ? nil : ($0 * 1000).rounded() / 1000 }, uploadedAt: saved.date(8),
-                    order: saved.int(10) ?? position, isRead: isRead, isBookmarked: isBookmarked, lastPlace: place,
+                    number: number < 0 ? nil : (number * 1000).rounded() / 1000, uploadedAt: saved.date(8),
+                    order: saved.int(10) ?? 0, isRead: isRead, isBookmarked: isBookmarked, lastPlace: place,
                     fetchedAt: saved.date(7) ?? Date(milliseconds: 0)
                 )
                 chapter.id = try database.insert(chapter)

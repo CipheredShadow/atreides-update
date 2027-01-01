@@ -26,6 +26,20 @@ final class CircleTests: XCTestCase {
         XCTAssertEqual(page.updatedAt.timeIntervalSince1970, 1_798_797_600.123, accuracy: 0.001)
     }
 
+    /// The file was written by the Android app.
+    func testReadsAndSendsTheFileOfAnAndroidFriend() throws {
+        let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "android-circle", withExtension: "json"))
+        let page = try CirclePage.read(Data(contentsOf: file))
+        XCTAssertEqual(page.shares?.map(\.rating), [9, nil])
+        XCTAssertEqual(page.shares?[0].recipients, ["a", "b"])
+        XCTAssertEqual(page.readings?.map(\.status), [.reading, .planned])
+        XCTAssertEqual(page.comments?[1].anchor?.page?.x, 0.25)
+        XCTAssertNotNil(page.comments?[1].opensOn)
+        XCTAssertEqual(page.comments?[2].parentId, "c1")
+        XCTAssertEqual(page.resolved, ["c2"])
+        Exchange.keep(try page.data(), "ios-circle.json")
+    }
+
     func testAPageIsTheSameAfterItWasSent() throws {
         let sent = try CirclePage.read(page())
         let data = try sent.data()

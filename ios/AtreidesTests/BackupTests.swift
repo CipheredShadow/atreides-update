@@ -22,6 +22,7 @@ final class BackupTests: XCTestCase {
         try first.save(TrackRow(track: Track(itemId: novel.id, trackerId: 2, remoteId: 99, url: "https://t", title: "SS", progress: 1, total: 5, score: 8.5), status: 3))
 
         let data = try Backup(database: first).create { _ in "Novel Bin" }
+        Exchange.keep(data, "ios.tachibk")
         let second = try LibraryDatabase(url: nil)
         for _ in 0..<2 {
             let summary = try Backup(database: second).restore(data)
@@ -48,17 +49,35 @@ final class BackupTests: XCTestCase {
         }
     }
 
-    /// Made by hand with the fields that Mihon writes, one of them a setting this app passes over.
-    func testReadsABackupFromMihon() throws {
-        let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "mihon", withExtension: "tachibk"))
+    /// The file was written by the classes of the Android app.
+    func testReadsABackupFromAndroid() throws {
+        let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "android", withExtension: "tachibk"))
         let database = try LibraryDatabase(url: nil)
         let summary = try Backup(database: database).restore(Data(contentsOf: file))
         XCTAssertEqual(summary.manga, 1)
-        let item = try XCTUnwrap(try database.library().first)
-        XCTAssertEqual(item.title, "Berserk")
-        XCTAssertTrue(item.needsAndroid)
-        XCTAssertEqual(try database.chapters(of: item.id).map(\.isRead), [false, true])
-        XCTAssertEqual(try database.chapters(of: item.id).map(\.number), [nil, 1.5])
+        XCTAssertEqual(summary.sources, [2_499_283_573_021_220_255: "MangaDex"])
+        let items = try database.library()
+        let manga = try XCTUnwrap(items.first { $0.title == "Berserk" })
+        XCTAssertTrue(manga.needsAndroid)
+        let chapters = try database.chapters(of: manga.id)
+        // In the order of the source, though the backup has them in another
+        XCTAssertEqual(chapters.map(\.name), ["Ch. 3", "Extra", "Ch. 1.5", "Ch. 0"])
+        XCTAssertEqual(chapters.map(\.number), [3, nil, 1.5, 0])
+        XCTAssertEqual(chapters.map(\.isRead), [false, false, true, true])
+        XCTAssertEqual(chapters.map(\.lastPlace), [0, 0, 7, 0])
+        let track = try XCTUnwrap(try database.tracks(of: manga.id).first)
+        XCTAssertEqual([track.track.trackerId, track.track.remoteId, track.status], [2, 30002, 1])
+        let names = Dictionary(uniqueKeysWithValues: try database.categories().map { ($0.id, $0.name) })
+        let chosen = try database.categoriesByItem()
+        XCTAssertEqual(chosen[manga.id]?.map { names[$0] }, ["Seinen"])
+
+        let novel = try XCTUnwrap(items.first { $0.title == "A novel" })
+        XCTAssertEqual(novel.type, .novel)
+        XCTAssertEqual(novel.halfStars, 9)
+        XCTAssertEqual(chosen[novel.id]?.count, 2)
+        let highlight = try XCTUnwrap(try database.highlights().first)
+        XCTAssertEqual([highlight.section, highlight.start, highlight.end], [0, 0, 5])
+        XCTAssertEqual(try database.sessions().map(\.seconds), [61])
     }
 
     func testRefusesWhatIsNoBackup() throws {
@@ -79,5 +98,14 @@ final class BackupTests: XCTestCase {
         try database.move(old.id, to: new.id)
         XCTAssertEqual(try database.library().map(\.id), [new.id])
         XCTAssertEqual(try database.library()[0].unreadCount, 1)
+    }
+}
+
+/// Leaves what the app writes outside of the simulator, to read it with the Android app.
+enum Exchange {
+    static func keep(_ data: Data, _ name: String) {
+        let folder = URL(fileURLWithPath: "/tmp/atreides-exchange")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? data.write(to: folder.appendingPathComponent(name))
     }
 }

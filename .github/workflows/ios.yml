@@ -65,6 +65,7 @@ jobs:
           path: |
             ios/shots
             ios/build.log
+            /tmp/atreides-exchange
 
   build:
     runs-on: macos-15
