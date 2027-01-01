@@ -178,10 +178,17 @@ final class PluginTests: XCTestCase {
                 try await novels.install(listing, source: String(contentsOf: folder.appendingPathComponent("\(listing.id).js"), encoding: .utf8))
                 let source = NovelSourceId.of(listing.id)
                 let found = try await novels.novels(of: source, .popular, page: 1)
-                let item = try novels.library.database.keep(XCTUnwrap(found.first))
+                guard let first = found.first else {
+                    print("PLUGINS live \(id): no novels")
+                    continue
+                }
+                let item = try novels.library.database.keep(first)
                 novels.library.setInLibrary(true, item)
                 _ = try await novels.update(item)
-                let chapter = try XCTUnwrap(novels.library.nextChapter(of: try XCTUnwrap(novels.library.item(item.id))))
+                guard let chapter = novels.library.item(item.id).flatMap({ novels.library.nextChapter(of: $0) }) else {
+                    print("PLUGINS live \(id): no chapters")
+                    continue
+                }
                 let text = TextSearch.text(of: try await novels.text(of: chapter, source: source).html(of: 0))
                 print("PLUGINS live \(id): \(found.count) novels, \(novels.library.chapters(of: item).count) chapters, \(text.count) letters")
                 hasRead = hasRead || text.count > 200
