@@ -23,6 +23,22 @@ struct HomeView: View {
     @AppStorage("keep_screen_on") private var keepsScreenOn = true
     @State private var tab = UserDefaults.standard.string(forKey: "tab").flatMap(HomeTab.init) ?? .today
 
+    #if DEBUG
+    @State private var shown: String?
+
+    @ViewBuilder private var screenshot: some View {
+        switch shown {
+        case "settings": SettingsView()
+        case "backup": DataSettings()
+        case "statistics": StatisticsView()
+        case "paper": PaperBooksView()
+        case "extensions": NovelExtensionsView()
+        case "tracking": TrackingSettings()
+        default: if let item = library.items.first(where: { $0.title == shown }) { TitleView(item) }
+        }
+    }
+    #endif
+
     var body: some View {
         TabView(selection: $tab) {
             page(.today) { TodayView(openDiscover: { tab = .discover }) }
@@ -75,9 +91,16 @@ struct HomeView: View {
             await library.addWaitingFiles()
             #if DEBUG
             // For the screenshots
-            if let title = UserDefaults.standard.string(forKey: "open") { library.items.first { $0.title == title }.map(library.open) }
+            let named = library.items.first { $0.title == UserDefaults.standard.string(forKey: "open") }
+            if let item = named, let chapter = library.chapters(of: item).last {
+                if UserDefaults.standard.bool(forKey: "in_circle") { library.openInCircle(chapter, of: item) } else { library.open(item) }
+            }
+            shown = UserDefaults.standard.string(forKey: "show")
             #endif
         }
+        #if DEBUG
+        .sheet(isPresented: Binding(get: { shown != nil }, set: { if !$0 { shown = nil } })) { NavigationStack { screenshot }.tint(Palette.primary) }
+        #endif
     }
 
     private func page(_ tab: HomeTab, @ViewBuilder content: () -> some View) -> some View {

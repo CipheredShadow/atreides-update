@@ -49,12 +49,13 @@ struct AtreidesApp: App {
                 .environmentObject(circle)
                 .environmentObject(paper)
                 .environmentObject(backups)
-                .overlay { if lock.isLocked || (hides && phase != .active) { LockView() } }
                 .environmentObject(lock)
                 .onChange(of: phase) { phase in
                     if phase == .background { lock.left() } else if phase == .active { lock.returned() }
+                    lock.cover(hides && phase != .active)
                 }
                 .task {
+                    lock.cover()
                     tracking.wasRead()
                     await updater.runIfDue()
                     await backups.createIfDue()

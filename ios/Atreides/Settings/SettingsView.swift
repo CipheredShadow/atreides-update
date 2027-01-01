@@ -110,7 +110,7 @@ private struct BookSettings: View {
     }
 }
 
-private struct DataSettings: View {
+struct DataSettings: View {
     @EnvironmentObject private var backups: BackupStore
     @EnvironmentObject private var library: LibraryStore
     @AppStorage("backup_days") private var days = 1
@@ -197,9 +197,26 @@ private struct SecuritySettings: View {
 /// Keeps others out of the app, if the user wants that.
 @MainActor
 final class AppLock: ObservableObject {
-    @Published private(set) var isLocked = UserDefaults.standard.bool(forKey: "lock")
+    @Published private(set) var isLocked = UserDefaults.standard.bool(forKey: "lock") { didSet { cover() } }
+    private var isHiding = false
+    /// A window of its own, since what is shown over the app, such as a reader, would be over a view in it.
+    private var window: UIWindow?
     private var leftAt: Date?
     private var isAsking = false
+
+    func cover(_ isHiding: Bool? = nil) {
+        self.isHiding = isHiding ?? self.isHiding
+        guard isLocked || self.isHiding else {
+            window = nil
+            return
+        }
+        guard window == nil, let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        let window = UIWindow(windowScene: scene)
+        window.windowLevel = .alert + 1
+        window.rootViewController = UIHostingController(rootView: LockView().environmentObject(self).tint(Palette.primary))
+        window.isHidden = false
+        self.window = window
+    }
 
     func authenticate() async -> Bool {
         let context = LAContext()
@@ -234,6 +251,6 @@ struct LockView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.background.ignoresSafeArea())
-        .task { await lock.unlock() }
+        .task(id: lock.isLocked) { await lock.unlock() }
     }
 }

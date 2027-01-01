@@ -284,20 +284,24 @@ struct Circle: Equatable {
     func threads(of key: String) -> [Thread] { threads.filter { $0.comment.value.title.key == key } }
 
     func entry(_ key: String) -> Entry? {
-        let titles = pages.lazy.flatMap { page in
-            (page.shares ?? []).map(\.title) + (page.readings ?? []).map(\.title) + (page.comments ?? []).map(\.title)
+        for page in pages {
+            var titles: [CirclePage.Title] = (page.shares ?? []).map(\.title)
+            titles += (page.readings ?? []).map(\.title)
+            titles += (page.comments ?? []).map(\.title)
+            if let title = titles.first(where: { $0.key == key }) { return entry(of: title) }
         }
-        return titles.first { $0.key == key }.map(entry(of:))
+        return nil
     }
 
     private func entry(of title: CirclePage.Title) -> Entry {
         let key = title.key
-        return Entry(
-            title: title,
-            shares: pages.compactMap { page in page.shares?.first { $0.title.key == key }.map { Authored(member: page.member, value: $0) } }
-                .sorted { $0.value.sharedAt < $1.value.sharedAt },
-            readings: pages.compactMap { page in page.readings?.first { $0.title.key == key }.map { Authored(member: page.member, value: $0) } }
-        )
+        var shares: [Authored<CirclePage.Share>] = []
+        var readings: [Authored<CirclePage.Reading>] = []
+        for page in pages {
+            if let share = page.shares?.first(where: { $0.title.key == key }) { shares.append(Authored(member: page.member, value: share)) }
+            if let reading = page.readings?.first(where: { $0.title.key == key }) { readings.append(Authored(member: page.member, value: reading)) }
+        }
+        return Entry(title: title, shares: shares.sorted { $0.value.sharedAt < $1.value.sharedAt }, readings: readings)
     }
 }
 
