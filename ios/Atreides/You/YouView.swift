@@ -2,7 +2,7 @@ import SwiftUI
 
 struct YouView: View {
     @EnvironmentObject private var library: LibraryStore
-    @AppStorage("appearance") private var appearance = Appearance.system
+    @AppStorage("incognito") private var isIncognito = false
 
     var body: some View {
         List {
@@ -15,14 +15,17 @@ struct YouView: View {
                 NavigationLink { StatisticsView() } label: { Label("Statistics", systemImage: "chart.bar") }
             }
             .listRowBackground(Palette.card)
-            Section("Appearance") {
-                Picker("Theme", selection: $appearance) {
-                    ForEach(Appearance.allCases, id: \.self) { Text($0.rawValue.capitalized) }
-                }
+            Section {
+                Toggle(isOn: $isIncognito) { Label("Incognito mode", systemImage: "eyeglasses") }
+            } footer: {
+                Text("While it is on, nothing you read is kept or sent to trackers.")
             }
             .listRowBackground(Palette.card)
+            Section { NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") } }
+                .listRowBackground(Palette.card)
             Section("About") {
-                LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                LabeledContent("Version", value: AppUpdate.current)
+                UpdateCheck()
                 NavigationLink("Credits") { CreditsView() }
             }
             .listRowBackground(Palette.card)
@@ -31,29 +34,14 @@ struct YouView: View {
     }
 }
 
-struct StatisticsView: View {
-    @EnvironmentObject private var library: LibraryStore
-
-    var body: some View {
-        List {
-            LabeledContent("In your library", value: "\(library.items.count)")
-            LabeledContent("Reading", value: "\(library.reading.count)")
-            LabeledContent("Finished", value: "\(library.items.filter(\.isFinished).count)")
-            LabeledContent("Time read", value: "\(library.activity.totalMinutes / 60) h \(library.activity.totalMinutes % 60) min")
-            LabeledContent("Days in a row", value: "\(library.activity.streak())")
-            LabeledContent("Highlights", value: "\(library.highlights.count)")
-        }
-        .scrollContentBackground(.hidden)
-        .background(Palette.background)
-        .navigationTitle("Statistics")
-    }
-}
-
 struct CreditsView: View {
     var body: some View {
         List {
             Text("Mihon and Tachiyomi, the apps Atreides for Android is built from. Apache License 2.0. Copyright © 2015 Javier Tomás, © 2024 Mihon Open Source Project.")
             Text("LNReader, for the text reader. MIT License. Copyright © 2021 Rajarshee Chatterjee.")
+            Text("LNReader plugins, for reading novels from websites. MIT License. Copyright © 2022 LNReader.")
+            Text("Tsundoku, for the NovelList tracker. Apache License 2.0.")
+            Text("Open Library by the Internet Archive, for paper books.")
             Text("Open English WordNet, for the dictionary. CC BY 4.0. Based on WordNet by Princeton University.")
             Text("SwiftSoup and ZIPFoundation, for reading EPUB files. MIT License.")
             Text("Literata, for titles and text. SIL Open Font License 1.1.")

@@ -1,3 +1,4 @@
+import Network
 import SwiftUI
 
 /// Fetches chapters of novels to read without a connection, one after the other.
@@ -14,13 +15,16 @@ final class DownloadStore: ObservableObject {
     @Published private(set) var queue: [Entry] = []
     @Published private(set) var current: Int64?
     @Published private(set) var isPaused = false
+    @Published private(set) var notice: String?
 
     private let novels: NovelStore
     private var work: Task<Void, Never>?
     private static let key = "download_queue"
+    private let network = NWPathMonitor()
 
     init(novels: NovelStore) {
         self.novels = novels
+        network.start(queue: .global())
         // What was left when the app was closed
         let left = UserDefaults.standard.array(forKey: Self.key) as? [Int64] ?? []
         let chapters = left.compactMap { try? novels.library.database.chapter($0) }.filter { !$0.isDownloaded }
@@ -66,6 +70,12 @@ final class DownloadStore: ObservableObject {
 
     private func run() async {
         while !isPaused, let next = queue.first(where: { $0.problem == nil }) {
+            if network.currentPath.isExpensive, UserDefaults.standard.object(forKey: "download_wifi") as? Bool ?? true {
+                isPaused = true
+                notice = "Waiting for Wi-Fi. Settings > Library and downloads lets you use mobile data."
+                break
+            }
+            notice = nil
             current = next.id
             do {
                 try await novels.download(next.chapter, source: next.source)

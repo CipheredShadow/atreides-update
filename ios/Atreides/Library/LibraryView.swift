@@ -3,6 +3,7 @@ import SwiftUI
 struct LibraryView: View {
     @EnvironmentObject private var library: LibraryStore
     @AppStorage("library_type") private var type = ContentType.book
+    @AppStorage("library_circle") private var showsCircle = false
     @AppStorage("library_sort") private var sort = LibrarySort.title
     @AppStorage("library_reversed") private var isReversed = false
     @AppStorage("library_filter") private var filter = LibraryFilter.all
@@ -24,44 +25,20 @@ struct LibraryView: View {
 
     var body: some View {
         ScrollView {
-            Picker("Type", selection: $type) {
-                ForEach(ContentType.allCases, id: \.self) { Text($0.title) }
+            Picker("Type", selection: Binding(get: { showsCircle ? nil : type }, set: { chosen in
+                showsCircle = chosen == nil
+                if let chosen { type = chosen }
+            })) {
+                ForEach(ContentType.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+                Text("Circle").tag(ContentType?.none)
             }
             .pickerStyle(.segmented)
             .padding(.bottom)
-            if !library.categories.isEmpty { categories }
-
-            if shown.isEmpty {
-                VStack(spacing: 12) {
-                    Text(isNarrowed ? "Nothing found" : "No \(type.title.lowercased()) yet").font(.sectionTitle)
-                    if isNarrowed {
-                        Button("Show everything") {
-                            search = ""
-                            filter = .all
-                            category = nil
-                        }
-                        .buttonStyle(PrimaryButton())
-                    } else {
-                        Button("Open Discover", action: openDiscover).buttonStyle(PrimaryButton())
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 80)
-            }
-            ItemGrid(items: shown, subtitle: \.progressText) { actions(for: $0) }
+            if showsCircle { CircleView() } else { titles }
         }
         .contentMargin()
         .searchable(text: $search)
-        .toolbar {
-            Menu {
-                Picker("Show", selection: $filter) { ForEach(LibraryFilter.allCases, id: \.self) { Text($0.name) } }
-                Picker("Sort by", selection: $sort) { ForEach(LibrarySort.allCases, id: \.self) { Text($0.name) } }
-                Toggle("Reverse order", isOn: $isReversed)
-            } label: {
-                Image(systemName: filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-            }
-            .accessibilityLabel("Filter and sort")
-        }
+        .toolbar { if !showsCircle { order } }
         .sheet(item: $categorizing) { CategoryPicker(item: $0) }
         .confirmationDialog(
             "Remove “\(removing?.title ?? "")”?",
@@ -70,8 +47,43 @@ struct LibraryView: View {
         ) {
             Button("Remove", role: .destructive) { removing.map(library.remove) }
         } message: {
-            Text("The files of books on this device are deleted from this app.")
+            Text("Files on this device are deleted from this app.")
         }
+    }
+
+    @ViewBuilder
+    private var titles: some View {
+        if !library.categories.isEmpty { categories }
+
+        if shown.isEmpty {
+            VStack(spacing: 12) {
+                Text(isNarrowed ? "Nothing found" : "No \(type.title.lowercased()) yet").font(.sectionTitle)
+                if isNarrowed {
+                    Button("Show everything") {
+                        search = ""
+                        filter = .all
+                        category = nil
+                    }
+                    .buttonStyle(PrimaryButton())
+                } else {
+                    Button("Open Discover", action: openDiscover).buttonStyle(PrimaryButton())
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 80)
+        }
+        ItemGrid(items: shown, subtitle: \.progressText) { actions(for: $0) }
+    }
+
+    private var order: some View {
+        Menu {
+            Picker("Show", selection: $filter) { ForEach(LibraryFilter.allCases, id: \.self) { Text($0.name) } }
+            Picker("Sort by", selection: $sort) { ForEach(LibrarySort.allCases, id: \.self) { Text($0.name) } }
+            Toggle("Reverse order", isOn: $isReversed)
+        } label: {
+            Image(systemName: filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+        }
+        .accessibilityLabel("Filter and sort")
     }
 
     private var categories: some View {

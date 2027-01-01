@@ -15,8 +15,8 @@ struct DiscoverView: View {
                     HStack(spacing: 16) {
                         Image(systemName: "folder.badge.plus").font(.title2).foregroundStyle(Palette.primary)
                         VStack(alignment: .leading) {
-                            Text("Books on this device").font(.headline)
-                            Text("Choose EPUB and PDF files").font(.subheadline).foregroundStyle(Palette.secondaryText)
+                            Text("Files on this device").font(.headline)
+                            Text("Choose EPUB, PDF, CBZ and ZIP files").font(.subheadline).foregroundStyle(Palette.secondaryText)
                         }
                         Spacer()
                         if isAdding { ProgressView() }
@@ -31,6 +31,20 @@ struct DiscoverView: View {
                         VStack(alignment: .leading) {
                             Text("Dropbox books").font(.headline)
                             Text("Read from the cloud").font(.subheadline).foregroundStyle(Palette.secondaryText)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(Palette.secondaryText)
+                    }
+                    .card()
+                }
+                .buttonStyle(.plain)
+
+                NavigationLink { PaperBooksView() } label: {
+                    HStack(spacing: 16) {
+                        Image(systemName: "text.book.closed").font(.title2).foregroundStyle(Palette.primary)
+                        VStack(alignment: .leading) {
+                            Text("Paper books").font(.headline)
+                            Text("Track the books on your shelf").font(.subheadline).foregroundStyle(Palette.secondaryText)
                         }
                         Spacer()
                         Image(systemName: "chevron.right").foregroundStyle(Palette.secondaryText)
@@ -78,7 +92,7 @@ struct DiscoverView: View {
         }
         .contentMargin()
         .task { if !novels.installed.isEmpty, novels.available.isEmpty { await novels.refresh() } }
-        .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.epub, .pdf], allowsMultipleSelection: true) { result in
+        .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.epub, .pdf, .zip] + [UTType(filenameExtension: "cbz")].compactMap { $0 }, allowsMultipleSelection: true) { result in
             switch result {
             case let .success(urls):
                 Task {

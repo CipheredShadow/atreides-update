@@ -133,6 +133,7 @@ struct DownloadsView: View {
 
     var body: some View {
         List {
+            if let notice = downloads.notice { Text(notice).listRowBackground(Palette.card) }
             if downloads.queue.isEmpty { Text("Nothing is being downloaded.").foregroundStyle(Palette.secondaryText) }
             ForEach(downloads.queue) { entry in
                 HStack {

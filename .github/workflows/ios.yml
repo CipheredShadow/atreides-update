@@ -52,7 +52,7 @@ jobs:
       - name: Test
         run: |
           xcodebuild test -project Atreides.xcodeproj -scheme Atreides -destination "id=$DEVICE" -derivedDataPath build/sim \
-            -clonedSourcePackagesDirPath packages CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || true
+            -clonedSourcePackagesDirPath packages CODE_SIGNING_ALLOWED=NO -IDEBuildingContinueBuildingAfterErrors=YES > build.log 2>&1 || true
           grep -E "error:|warning: .*Atreides|Test Case.*(passed|failed|skipped)|PLUGINS|TEST |Fatal" build.log | sort -u | head -150
           grep -q "TEST SUCCEEDED" build.log
       - name: Take screenshots
@@ -80,7 +80,7 @@ jobs:
           brew install --quiet xcodegen
           xcodegen generate --quiet
           xcodebuild build -project Atreides.xcodeproj -scheme Atreides -configuration Release -destination "generic/platform=iOS" \
-            -derivedDataPath build/device -clonedSourcePackagesDirPath packages CODE_SIGNING_ALLOWED=NO > device.log 2>&1 || true
+            -derivedDataPath build/device -clonedSourcePackagesDirPath packages CODE_SIGNING_ALLOWED=NO -IDEBuildingContinueBuildingAfterErrors=YES > device.log 2>&1 || true
           grep -E "error:|BUILD " device.log | sort -u | head -80
           grep -q "BUILD SUCCEEDED" device.log
           mkdir -p Payload

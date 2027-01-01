@@ -3,6 +3,9 @@ import SwiftUI
 
 struct PDFReaderView: View {
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var circle: CircleStore
+    @State private var showsComments = false
+    @State private var composing: CirclePage.Anchor?
     @Environment(\.dismiss) private var dismiss
     @State private var document: PDFDocument?
     @State private var page = 0
@@ -30,7 +33,10 @@ struct PDFReaderView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", action: { dismiss() }) }
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if opened.isInCircle {
+                        Button { showsComments = true } label: { Image(systemName: threads.isEmpty ? "text.bubble" : "text.bubble.fill") }.accessibilityLabel("Comments on this page")
+                    }
                     Button { isDefining = true } label: { Image(systemName: "character.book.closed") }.accessibilityLabel("Dictionary")
                 }
                 ToolbarItem(placement: .bottomBar) { Text("Page \(page + 1) of \(pageCount)").font(.caption).monospacedDigit() }
@@ -38,12 +44,31 @@ struct PDFReaderView: View {
         }
         .tint(Palette.primary)
         .sheet(isPresented: $isDefining) { NavigationStack { DictionaryView() }.presentationDetents([.medium, .large]) }
+        .sheet(isPresented: $showsComments) {
+            CircleThreadList(threads: threads, progress: circle.progress(of: title), areHere: true, add: [("Comment on this page", {
+                showsComments = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    composing = .init(
+                        chapterName: opened.chapter.name, chapterNumber: opened.chapter.number ?? -1,
+                        progress: PageProgress.progress(of: page, count: pageCount), page: .init(index: page)
+                    )
+                }
+            })])
+        }
+        .sheet(isPresented: Binding(get: { composing != nil }, set: { if !$0 { composing = nil } })) { CircleCommentEditor(title: title, anchor: composing) }
         .task { await open() }
         .onChange(of: page) { page in
             let progress = PageProgress.progress(of: page, count: pageCount)
             library.setPlace(progress, isRead: progress >= TextProgress.maximum, of: opened.chapter)
         }
         .countsReadingTime(of: opened.chapter)
+    }
+
+    private var title: CirclePage.Title { .init(opened.item) }
+
+    private var threads: [Circle.Thread] {
+        guard opened.isInCircle else { return [] }
+        return (circle.circle?.threads(of: title.key) ?? []).filter { $0.anchor?.page?.index == page }
     }
 
     private func open() async {
@@ -54,7 +79,8 @@ struct PDFReaderView: View {
                 throw BookFile.Unreadable(errorDescription: "This PDF is damaged or locked with a password.")
             }
             let isReread = opened.chapter.isRead && opened.chapter.lastPlace >= TextProgress.maximum
-            page = isReread ? 0 : PageProgress.page(at: opened.chapter.lastPlace, count: found.pageCount)
+            let goal = circle.circle?.threads.first { $0.id == opened.thread }?.anchor?.page?.index
+            page = goal.map { min($0, found.pageCount - 1) } ?? (isReread ? 0 : PageProgress.page(at: opened.chapter.lastPlace, count: found.pageCount))
             document = found
         } catch {
             problem = error.localizedDescription

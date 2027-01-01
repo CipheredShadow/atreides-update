@@ -48,14 +48,21 @@ final class TextReaderModel: NSObject, ObservableObject {
     @Published private(set) var problem: String?
     @Published private(set) var isLoading = true
     @Published private(set) var isSpeaking = false
+    @Published private var minutes = 0.0
     @Published var showsMenu = true
     @Published var definition: String?
     @Published var editing: Highlight?
+    /// A conversation of the Circle that was tapped.
+    @Published var thread: String?
+    @Published var composing: CirclePage.Anchor?
 
     let item: LibraryItem
     /// In the order they are read.
     let chapters: [Chapter]
     let webView: ReaderWebView
+    /// The Circle, for a reader that was opened through it.
+    private let circle: CircleStore?
+    private var goal: String?
     private let library: LibraryStore
     private let load: Loader
     private let files = BookFiles()
@@ -67,11 +74,13 @@ final class TextReaderModel: NSObject, ObservableObject {
     private var loading: Task<Void, Never>?
     private var readingSince: Date?
 
-    init(_ opened: OpenChapter, library: LibraryStore, style: ReaderStyle, load: @escaping Loader) {
+    init(_ opened: OpenChapter, library: LibraryStore, circle: CircleStore? = nil, style: ReaderStyle, load: @escaping Loader) {
         item = opened.item
         chapter = opened.chapter
         chapters = library.chapters(of: opened.item).reversed()
         self.library = library
+        self.circle = opened.isInCircle ? circle : nil
+        goal = opened.thread
         self.style = style
         self.load = load
         let configuration = WKWebViewConfiguration()
@@ -91,6 +100,7 @@ final class TextReaderModel: NSObject, ObservableObject {
         super.init()
         configuration.userContentController.add(WeakHandler(self), name: "reader")
         webView.navigationDelegate = self
+        webView.comments = self.circle != nil
         webView.onAction = { [weak self] in self?.perform($0) }
         webView.backgroundColor = UIColor(rgb: style.theme.colors.background)
         voice.delegate = self
@@ -101,6 +111,9 @@ final class TextReaderModel: NSObject, ObservableObject {
     private var nextChapter: Chapter? { index.flatMap { chapters.indices.contains($0 + 1) ? chapters[$0 + 1] : nil } }
     private var previousChapter: Chapter? { index.flatMap { $0 > 0 ? chapters[$0 - 1] : nil } }
     private var sectionCount: Int { content?.sections.count ?? 0 }
+
+    /// How long the rest of what is open takes to read.
+    var minutesLeft: Int { Int((minutes * (1 - place.fraction)).rounded()) }
 
     var total: Int { progress.progress(at: place) }
     var hasNext: Bool { place.section + 1 < sectionCount || nextChapter != nil }
@@ -131,6 +144,10 @@ final class TextReaderModel: NSObject, ObservableObject {
                 isLoading = false
                 // A chapter that was finished starts from its beginning again
                 let isReread = chapter.isRead && chapter.lastPlace >= TextProgress.maximum
+                if let anchor = threads.first(where: { $0.id == goal })?.anchor {
+                    goal = nil
+                    return show(progress.place(at: anchor.progress))
+                }
                 show(atEnd ? .init(section: sections.count - 1, fraction: 0) : progress.place(at: isReread ? 0 : chapter.lastPlace))
             } catch {
                 guard !Task.isCancelled else { return }
@@ -142,14 +159,29 @@ final class TextReaderModel: NSObject, ObservableObject {
 
     func retry() { open(chapter) }
 
-    func show(_ place: TextProgress.Place, anchor: String? = nil) {
+    func show(_ match: TextMatch) { show(.init(section: match.section, fraction: 0), found: match) }
+
+    /// Every place with the words, or the first 200 of them.
+    func search(_ query: String) async -> [TextMatch] {
+        guard let content, let pattern = TextSearch.pattern(query) else { return [] }
+        return await Task.detached {
+            var found: [TextMatch] = []
+            for section in content.sections.indices where found.count < 200 {
+                guard let html = try? content.html(of: section) else { continue }
+                found += TextSearch.find(section, TextSearch.text(of: html), pattern, limit: 200 - found.count)
+            }
+            return found
+        }.value
+    }
+
+    func show(_ place: TextProgress.Place, anchor: String? = nil, found: TextMatch? = nil) {
         guard let content, content.sections.indices.contains(place.section) else { return }
         stopSpeaking()
         self.place = place
         do {
-            let html = ReaderPage.html(
-                body: try content.html(of: place.section), style: style.css, fraction: place.fraction, anchor: anchor, hasNext: hasNext
-            )
+            let body = try content.html(of: place.section)
+            let html = ReaderPage.html(body: body, style: style.css, fraction: place.fraction, anchor: anchor, found: found, hasNext: hasNext)
+            Task { minutes = await Task.detached { TextSearch.minutesToRead(TextSearch.text(of: body)) }.value }
             webView.backgroundColor = UIColor(rgb: style.theme.colors.background)
             webView.loadHTMLString(html, baseURL: URL(string: ReaderPage.base))
         } catch {
@@ -199,6 +231,10 @@ final class TextReaderModel: NSObject, ObservableObject {
     func paintHighlights() {
         let shown = library.highlights.filter { $0.chapterId == chapter.id && $0.section == place.section }
         let list = shown.map { ["id": $0.id, "start": $0.start ?? 0, "end": $0.end ?? 0, "quote": $0.quote, "color": $0.tint.css] as [String: Any] }
+            + threads.filter { !$0.isResolved }.compactMap { thread in
+                guard let spot = thread.anchor?.text, spot.section == place.section else { return nil }
+                return ["id": "c-\(thread.id)", "start": spot.start, "end": spot.end, "quote": spot.quote, "color": "transparent"]
+            }
         guard let data = try? JSONSerialization.data(withJSONObject: list) else { return }
         run("window.shownHighlights = \(json(String(decoding: data, as: UTF8.self))); window.paintHighlights && paintHighlights()")
     }
@@ -214,6 +250,13 @@ final class TextReaderModel: NSObject, ObservableObject {
             }
             guard let start = selection["start"] as? Int, let end = selection["end"] as? Int else { return }
             let fraction = selection["fraction"] as? Double ?? place.fraction
+            if action == .comment {
+                composing = .init(
+                    chapterName: chapter.name, chapterNumber: chapter.number ?? -1, progress: progress.progress(at: .init(section: place.section, fraction: fraction)),
+                    text: .init(section: place.section, start: start, end: end, quote: quote)
+                )
+                return
+            }
             let highlight = library.save(Highlight(
                 itemId: item.id, chapterId: chapter.id, section: place.section, start: start, end: end,
                 progress: progress.progress(at: .init(section: place.section, fraction: fraction)), quote: quote, place: title
@@ -222,6 +265,23 @@ final class TextReaderModel: NSObject, ObservableObject {
             if action == .note { editing = highlight }
         }
     }
+
+    // MARK: Circle
+
+    var isInCircle: Bool { circle != nil }
+    var circleTitle: CirclePage.Title { .init(item) }
+    var circleProgress: CircleProgress { circle?.progress(of: circleTitle) ?? CircleProgress() }
+
+    /// What was written in this chapter.
+    var threads: [Circle.Thread] {
+        guard let circle else { return [] }
+        let progress = circleProgress
+        return (circle.circle?.threads(of: circleTitle.key) ?? []).filter { thread in
+            thread.anchor.map { progress.chapters(at: $0).contains { $0.id == chapter.id } } == true
+        }
+    }
+
+    func composeOnChapter() { composing = .init(chapterName: chapter.name, chapterNumber: chapter.number ?? -1, progress: 0) }
 
     // MARK: Read aloud
 
@@ -240,6 +300,7 @@ final class TextReaderModel: NSObject, ObservableObject {
                 guard let start = passage["start"] as? Int, let end = passage["end"] as? Int, let text = passage["text"] as? String else { continue }
                 passages.append((start, end))
                 let utterance = NumberedUtterance(string: text)
+                utterance.rate = Self.rate
                 utterance.number = passages.count - 1
                 voice.speak(utterance)
             }
@@ -251,6 +312,13 @@ final class TextReaderModel: NSObject, ObservableObject {
         guard isSpeaking, hasNext else { return stopSpeaking() }
         moveForward()
         isSpeaking = true
+    }
+
+    private static var rate: Float {
+        let times = UserDefaults.standard.object(forKey: "speech_rate") as? Double ?? 1
+        // The highest speed can't be followed, so twice as fast is well below it
+        let usual = AVSpeechUtteranceDefaultSpeechRate
+        return times <= 1 ? usual * Float(times) : usual + (AVSpeechUtteranceMaximumSpeechRate - usual) * 0.3 * Float(times - 1)
     }
 
     func stopSpeaking() {
@@ -278,7 +346,12 @@ final class TextReaderModel: NSObject, ObservableObject {
             if isSpeaking { speakPage() }
         case "tap": showsMenu.toggle()
         case "next": moveForward()
-        case "highlight": editing = (value as? String).flatMap(Int64.init).flatMap { id in library.highlights.first { $0.id == id } }
+        case "highlight":
+            if let id = value as? String, id.hasPrefix("c-") {
+                thread = String(id.dropFirst(2))
+                return
+            }
+            editing = (value as? String).flatMap(Int64.init).flatMap { id in library.highlights.first { $0.id == id } }
         default: break
         }
     }
@@ -377,13 +450,16 @@ private enum UTTypeName {
 
 /// Puts the dictionary and highlighting in front of what the system offers for selected text.
 final class ReaderWebView: WKWebView {
-    enum Action { case define, highlight, note }
+    enum Action { case define, highlight, note, comment }
+
+    var comments = false
 
     var onAction: (Action) -> Void = { _ in }
 
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
-        let menu = UIMenu(options: .displayInline, children: [
+        let comment = UIAction(title: "Comment") { [weak self] _ in self?.onAction(.comment) }
+        let menu = UIMenu(options: .displayInline, children: (comments ? [comment] : []) + [
             UIAction(title: "Define") { [weak self] _ in self?.onAction(.define) },
             UIAction(title: "Highlight") { [weak self] _ in self?.onAction(.highlight) },
             UIAction(title: "Add note") { [weak self] _ in self?.onAction(.note) },

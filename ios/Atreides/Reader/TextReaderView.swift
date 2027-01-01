@@ -2,7 +2,7 @@ import SwiftUI
 
 struct TextReaderView: View {
     private enum Sheet: String, Identifiable {
-        case contents, settings
+        case contents, settings, comments, search
         var id: String { rawValue }
     }
 
@@ -16,10 +16,11 @@ struct TextReaderView: View {
     @AppStorage("readerSpacing") private var spacing = 1.6
     @AppStorage("readerMargin") private var margin = 20.0
     @AppStorage("readerBookFont") private var usesBookFont = true
+    @AppStorage("speech_rate") private var rate = 1.0
 
     private var style: ReaderStyle { .init(theme: theme, size: size, spacing: spacing, margin: margin, usesBookFont: usesBookFont) }
 
-    init(_ opened: OpenChapter, library: LibraryStore, load: @escaping TextReaderModel.Loader) {
+    init(_ opened: OpenChapter, library: LibraryStore, circle: CircleStore, load: @escaping TextReaderModel.Loader) {
         let saved = UserDefaults.standard
         let style = ReaderStyle(
             theme: saved.string(forKey: "readerTheme").flatMap(ReaderStyle.Theme.init) ?? .paper,
@@ -28,7 +29,7 @@ struct TextReaderView: View {
             margin: saved.object(forKey: "readerMargin") as? Double ?? 20,
             usesBookFont: saved.object(forKey: "readerBookFont") as? Bool ?? true
         )
-        _model = StateObject(wrappedValue: TextReaderModel(opened, library: library, style: style, load: load))
+        _model = StateObject(wrappedValue: TextReaderModel(opened, library: library, circle: circle, style: style, load: load))
     }
 
     var body: some View {
@@ -51,11 +52,23 @@ struct TextReaderView: View {
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .contents: contents
+            case .search: TextSearchView(model: model)
             case .settings: settings.presentationDetents([.medium])
+            case .comments:
+                CircleThreadList(threads: model.threads, progress: model.circleProgress, add: [("Comment on this chapter", {
+                    self.sheet = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { model.composeOnChapter() }
+                })])
             }
         }
         .sheet(isPresented: Binding(get: { model.definition != nil }, set: { if !$0 { model.definition = nil } })) {
             NavigationStack { DictionaryView(word: WordForms.term(in: model.definition ?? "")) }.presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: Binding(get: { model.thread != nil }, set: { if !$0 { model.thread = nil } }), onDismiss: model.paintHighlights) {
+            CircleThreadList(threads: model.threads.filter { $0.id == model.thread }, progress: model.circleProgress, areHere: true, add: [])
+        }
+        .sheet(isPresented: Binding(get: { model.composing != nil }, set: { if !$0 { model.composing = nil } }), onDismiss: model.paintHighlights) {
+            CircleCommentEditor(title: model.circleTitle, anchor: model.composing)
         }
         .sheet(item: $model.editing, onDismiss: model.paintHighlights) { HighlightEditor(highlight: $0) }
         .onAppear(perform: model.startTime)
@@ -85,6 +98,7 @@ struct TextReaderView: View {
     private var buttons: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
         ToolbarItemGroup(placement: .primaryAction) {
+            if model.isInCircle { Button { sheet = .comments } label: { Image(systemName: "text.bubble") }.accessibilityLabel("Comments") }
             Button(action: model.toggleSpeaking) { Image(systemName: model.isSpeaking ? "stop.circle" : "speaker.wave.2") }
                 .accessibilityLabel(model.isSpeaking ? "Stop reading aloud" : "Read aloud")
             Button { sheet = .settings } label: { Image(systemName: "textformat.size") }.accessibilityLabel("Text settings")
@@ -94,10 +108,15 @@ struct TextReaderView: View {
             Spacer()
             Button(action: model.moveBack) { Image(systemName: "chevron.left") }
                 .disabled(!model.hasPrevious).accessibilityLabel("Previous chapter")
-            Text("\(model.total * 100 / TextProgress.maximum)% read").font(.caption).monospacedDigit()
+            VStack {
+                Text("\(model.total * 100 / TextProgress.maximum)% read").monospacedDigit()
+                if model.minutesLeft > 0 { Text("\(model.minutesLeft) min left") }
+            }
+            .font(.caption)
             Button(action: model.moveForward) { Image(systemName: "chevron.right") }
                 .disabled(!model.hasNext).accessibilityLabel("Next chapter")
             Spacer()
+            Button { sheet = .search } label: { Image(systemName: "magnifyingglass") }.accessibilityLabel("Search the text")
             Button { model.definition = "" } label: { Image(systemName: "character.book.closed") }.accessibilityLabel("Dictionary")
         }
     }
@@ -154,9 +173,9 @@ struct TextReaderView: View {
             HStack {
                 ForEach(ReaderStyle.Theme.allCases, id: \.self) { option in
                     Button { theme = option } label: {
-                        Circle().fill(Color(UIColor(rgb: option.colors.background)))
+                        SwiftUI.Circle().fill(Color(UIColor(rgb: option.colors.background)))
                             .overlay(Text("A").foregroundStyle(Color(UIColor(rgb: option.colors.text))))
-                            .overlay(Circle().stroke(option == theme ? Palette.primary : Palette.outline, lineWidth: option == theme ? 3 : 1))
+                            .overlay(SwiftUI.Circle().stroke(option == theme ? Palette.primary : Palette.outline, lineWidth: option == theme ? 3 : 1))
                             .frame(width: 44, height: 44)
                     }
                     .buttonStyle(.plain)
@@ -167,6 +186,7 @@ struct TextReaderView: View {
             Stepper("Text size: \(Int(size))", value: $size, in: 12...36)
             Stepper("Line spacing: \(spacing.formatted())", value: $spacing, in: 1...2.4, step: 0.1)
             Stepper("Margins: \(Int(margin))", value: $margin, in: 4...60, step: 4)
+            SpeechRatePicker(rate: $rate)
             Toggle("Book font", isOn: $usesBookFont)
         }
     }

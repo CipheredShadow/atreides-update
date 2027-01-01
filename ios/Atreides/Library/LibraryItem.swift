@@ -46,6 +46,8 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
     var openedAt: Date?
 
     var isFile: Bool { [SourceId.files, SourceId.device, SourceId.dropbox].contains(sourceId) }
+    /// Whether its chapters are only to be had through an extension that runs on Android.
+    var needsAndroid: Bool { type == .manga && !isFile }
     var isPDF: Bool { url.lowercased().hasSuffix(".pdf") }
     var isFinished: Bool { chapterCount > 0 && readCount == chapterCount }
     var isReading: Bool { openedAt != nil && !isFinished }

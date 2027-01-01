@@ -163,7 +163,7 @@ struct SearchAllView: View {
     }
 
     @EnvironmentObject private var novels: NovelStore
-    @State private var search = ""
+    @State var search = ""
     @State private var results: [Result] = []
     @State private var work: Task<Void, Never>?
 
@@ -216,6 +216,7 @@ struct SearchAllView: View {
             work?.cancel()
             work = Task { await run(search) }
         }
+        .task { if !search.isEmpty, results.isEmpty { await run(search) } }
         .onDisappear { if results.allSatisfy({ $0.items != nil || $0.problem != nil }) { work?.cancel() } }
     }
 

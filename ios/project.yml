@@ -6,7 +6,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "0.22.0"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1,2"
 packages:
@@ -31,6 +31,7 @@ targets:
       - path: ../app/src/main/assets/novel-plugins/runtime.js
         buildPhase: resources
     dependencies:
+      - sdk: libz.tbd
       - package: SwiftSoup
       - package: ZIPFoundation
     settings:
@@ -52,6 +53,28 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [org.idpf.epub-container, com.adobe.pdf]
+          - CFBundleTypeName: Comic
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [app.atreides.cbz]
+          - CFBundleTypeName: Backup
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes: [app.atreides.tachibk]
+          - CFBundleTypeName: Circle file
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.json]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: app.atreides.cbz
+            UTTypeDescription: Comic book archive
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification: { public.filename-extension: [cbz] }
+          - UTTypeIdentifier: app.atreides.tachibk
+            UTTypeDescription: Atreides or Mihon backup
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification: { public.filename-extension: [tachibk] }
+        NSFaceIDUsageDescription: Unlocks Atreides, if you turn on the lock.
         UIAppFonts: [literata_regular.ttf, literata_semibold.ttf]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

@@ -95,7 +95,7 @@ enum ReaderPage {
         }
     }
 
-    static func html(body: String, style: String, fraction: Double, anchor: String?, hasNext: Bool) -> String {
+    static func html(body: String, style: String, fraction: Double, anchor: String?, found: TextMatch? = nil, hasNext: Bool) -> String {
         let nonce = UUID().uuidString
         let next = hasNext ? "<button id=\"reader-next\">Next chapter</button>" : ""
         return """
@@ -107,7 +107,7 @@ enum ReaderPage {
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src \(scheme): data:; font-src \(scheme):; style-src 'unsafe-inline'; script-src 'nonce-\(nonce)'">
         <style>\(css)</style>
         </head>
-        <body data-fraction="\(fraction)" data-anchor="\(escape(anchor ?? ""))" data-found="">
+        <body data-fraction="\(fraction)" data-anchor="\(escape(anchor ?? ""))" data-found="\(found.map { "\($0.start),\($0.end)" } ?? "")">
         <main>\(body)</main>
         \(next)
         <script nonce="\(nonce)">\(script)</script>

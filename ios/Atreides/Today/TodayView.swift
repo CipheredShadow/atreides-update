@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TodayView: View {
     @EnvironmentObject private var library: LibraryStore
+    @AppStorage("goal_minutes") private var goal = 20
     let openDiscover: () -> Void
 
     var body: some View {
@@ -17,10 +18,7 @@ struct TodayView: View {
                     }
                     .card()
                 }
-                HStack(spacing: 12) {
-                    figure("\(library.activity.minutes(on: Date()))", "minutes today")
-                    figure("\(library.activity.streak())", library.activity.streak() == 1 ? "day in a row" : "days in a row")
-                }
+                today
                 if library.reading.count > 1 {
                     Text("Also reading").font(.sectionTitle)
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -48,6 +46,35 @@ struct TodayView: View {
         .contentMargin()
     }
 
+    private var today: some View {
+        let minutes = library.activity.minutes(on: Date())
+        let streak = library.activity.streak()
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text("\(minutes) of \(goal) min").font(.sectionTitle)
+                    Text(streak == 1 ? "1 day in a row" : "\(streak) days in a row").font(.subheadline).foregroundStyle(Palette.secondaryText)
+                }
+                Spacer()
+                Menu("Goal") { Picker("Minutes a day", selection: $goal) { ForEach([5, 10, 15, 20, 30, 45, 60, 90, 120], id: \.self) { Text("\($0) minutes a day") } } }
+            }
+            ProgressView(value: Double(min(minutes, goal)), total: Double(goal)).accessibilityHidden(true)
+            HStack {
+                ForEach(library.activity.week(), id: \.self) { day in
+                    let isRead = library.activity.isReadingDay(day)
+                    VStack(spacing: 4) {
+                        Image(systemName: isRead ? "checkmark.circle.fill" : "circle").foregroundStyle(isRead ? Palette.primary : Palette.outline)
+                        Text(day.formatted(.dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(Palette.secondaryText)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement()
+                    .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide))), \(isRead ? "read" : "not read")")
+                }
+            }
+        }
+        .card()
+    }
+
     private func continueReading(_ item: LibraryItem) -> some View {
         HStack(alignment: .top, spacing: 16) {
             CoverView(item: item).frame(width: 110)
@@ -60,14 +87,5 @@ struct TodayView: View {
             }
         }
         .card()
-    }
-
-    private func figure(_ value: String, _ name: String) -> some View {
-        VStack(alignment: .leading) {
-            Text(value).font(.pageTitle)
-            Text(name).font(.caption).foregroundStyle(Palette.secondaryText)
-        }
-        .card()
-        .accessibilityElement(children: .combine)
     }
 }

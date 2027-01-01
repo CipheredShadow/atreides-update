@@ -3,12 +3,14 @@ import SwiftUI
 /// Everything about one manga, novel or book.
 struct TitleView: View {
     private enum Sheet: Identifiable {
-        case categories, notes, tracking, browser(WebPageLink)
+        case categories, notes, tracking, circle, move, browser(WebPageLink)
         var id: String {
             switch self {
             case .categories: "categories"
             case .notes: "notes"
             case .tracking: "tracking"
+            case .circle: "circle"
+            case .move: "move"
             case let .browser(link): link.url.absoluteString
             }
         }
@@ -17,6 +19,7 @@ struct TitleView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var novels: NovelStore
     @EnvironmentObject private var downloads: DownloadStore
+    @EnvironmentObject private var paper: PaperStore
     @State private var item: LibraryItem
     @State private var chapters: [Chapter] = []
     @State private var selected = Set<Int64>()
@@ -25,6 +28,7 @@ struct TitleView: View {
     @State private var problem: String?
     @State private var showsAll = false
     @State private var isRemoving = false
+    @State private var isDoubling = false
     @State private var sheet: Sheet?
     @Environment(\.dismiss) private var dismiss
 
@@ -41,6 +45,7 @@ struct TitleView: View {
                 header
                 actions
                 if let problem { failure(problem) }
+                if item.needsAndroid { Text("This comes from an Android extension, which an iPhone can't run. You can track it here, but read it on Android or from CBZ files.").font(.subheadline).card() }
                 details
             }
             .listRowBackground(Color.clear)
@@ -63,8 +68,13 @@ struct TitleView: View {
             case .categories: CategoryPicker(item: item)
             case .notes: NotesEditor(item: item)
             case .tracking: TrackingView(item: item)
+            case .move: MoveView(item: item)
+            case .circle: ShareToCircleView(title: .init(item))
             case let .browser(link): WebSheet(link: link) { Task { await update() } }
             }
+        }
+        .confirmationDialog("You already have “\(item.title)” in your library.", isPresented: $isDoubling, titleVisibility: .visible) {
+            Button("Add it anyway") { library.setInLibrary(true, item) }
         }
         .confirmationDialog("Remove “\(item.title)”?", isPresented: $isRemoving, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
@@ -104,6 +114,11 @@ struct TitleView: View {
             HStack {
                 if item.addedAt == nil {
                     action("Add to library", "plus") {
+                        // The same title is easily added twice from two sources
+                        if !isDoubling, library.items.contains(where: { $0.type == item.type && CirclePage.Title($0).key == CirclePage.Title(item).key }) {
+                            isDoubling = true
+                            return
+                        }
                         library.setInLibrary(true, item)
                         if !library.categories.isEmpty { sheet = .categories }
                     }
@@ -166,7 +181,7 @@ struct TitleView: View {
     private var chapterList: some View {
         Section {
             ForEach(shown) { chapter in
-                ChapterRow(chapter: chapter, isQueued: downloads.isQueued(chapter), isLast: false)
+                ChapterRow(chapter: chapter, countsPages: item.type == .manga, isQueued: downloads.isQueued(chapter))
                     .contentShape(Rectangle())
                     .onTapGesture { if editing == .inactive { library.open(chapter, of: item) } }
                     .listRowBackground(Color.clear)
@@ -217,8 +232,10 @@ struct TitleView: View {
                         Button("Select chapters", systemImage: "checkmark.circle") { editing = .active }
                         if isNovelSource { downloadMenu }
                     }
+                    Button("Share to Circle", systemImage: "person.2") { sheet = .circle }
                     if item.addedAt != nil {
                         Button("Categories", systemImage: "folder") { sheet = .categories }
+                        if !item.isFile, item.sourceId != SourceId.paper { Button("Move to another source", systemImage: "arrow.right.arrow.left") { sheet = .move } }
                         Button(item.isFinished ? "Mark as not finished" : "Mark as finished", systemImage: "checkmark") { library.setFinished(!item.isFinished, item) }
                     }
                     Picker("Type", selection: Binding(get: { item.type }, set: { type in library.update(item.id) { $0.type = type } })) {
@@ -300,6 +317,7 @@ struct TitleView: View {
     private func load() async {
         if item.id == 0 { library.attempt { item = try library.database.keep(item) } }
         reload()
+        if item.sourceId == SourceId.paper { await paper.addSummary(to: item) }
         if isNovelSource, !item.isInitialized || chapters.isEmpty { await update() }
     }
 
@@ -333,11 +351,12 @@ private extension View {
 
 struct ChapterRow: View {
     let chapter: Chapter
+    let countsPages: Bool
     let isQueued: Bool
-    let isLast: Bool
 
     private var info: String {
-        let place = chapter.lastPlace > 0 && !chapter.isRead ? "\(chapter.lastPlace * 100 / TextProgress.maximum)% read" : nil
+        let place = chapter.lastPlace > 0 && !chapter.isRead 
+            ? countsPages ? "Page \(chapter.lastPlace + 1)" : "\(chapter.lastPlace * 100 / TextProgress.maximum)% read" : nil
         return [chapter.uploadedAt?.formatted(date: .abbreviated, time: .omitted), place, chapter.scanlator].compactMap { $0 }
             .filter { !$0.isEmpty }.joined(separator: " · ")
     }

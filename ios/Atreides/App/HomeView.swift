@@ -18,6 +18,9 @@ struct HomeView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var novels: NovelStore
     @EnvironmentObject private var dropbox: DropboxStore
+    @EnvironmentObject private var circle: CircleStore
+    @EnvironmentObject private var backups: BackupStore
+    @AppStorage("keep_screen_on") private var keepsScreenOn = true
     @State private var tab = UserDefaults.standard.string(forKey: "tab").flatMap(HomeTab.init) ?? .today
 
     var body: some View {
@@ -30,12 +33,16 @@ struct HomeView: View {
         }
         .tint(Palette.primary)
         .fullScreenCover(item: $library.opened) { opened in
-            if opened.item.isPDF {
+            if opened.item.sourceId == SourceId.paper {
+                PaperReadingView(opened: opened)
+            } else if opened.item.sourceId == SourceId.files {
+                MangaReaderView(opened, library: library, page: circle.circle?.threads.first { $0.id == opened.thread }?.anchor?.page?.index)
+            } else if opened.item.isPDF {
                 PDFReaderView(opened: opened) {
                     opened.item.sourceId == SourceId.dropbox ? try await dropbox.open(opened.item) : library.url(of: opened.item)
                 }
             } else {
-                TextReaderView(opened, library: library) { item, chapter in
+                TextReaderView(opened, library: library, circle: circle) { item, chapter in
                     if !item.isFile { return try await novels.text(of: chapter, source: item.sourceId) }
                     let url = item.sourceId == SourceId.dropbox ? try await dropbox.open(item) : library.url(of: item)
                     return try await Task.detached { try EpubText(url: url) }.value
@@ -46,6 +53,23 @@ struct HomeView: View {
             Button("OK") {}
         } message: {
             Text(library.problem ?? "")
+        }
+        .onChange(of: library.opened?.id) { UIApplication.shared.isIdleTimerDisabled = $0 != nil && keepsScreenOn }
+        .alert("Backup", isPresented: Binding(get: { backups.message != nil }, set: { if !$0 { backups.message = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(backups.message ?? "")
+        }
+        .alert("Circle", isPresented: Binding(get: { circle.message != nil }, set: { if !$0 { circle.message = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(circle.message ?? "")
+        }
+        .alert("Let \(circle.asking?.member.name ?? "") in?", isPresented: Binding(get: { circle.asking != nil }, set: { if !$0 { circle.asking = nil } }), presenting: circle.asking) { page in
+            Button("Cancel", role: .cancel) {}
+            Button("Add") { circle.accept(page) }
+        } message: { _ in
+            Text("Add them only if this file came from your friend. They join your Circle on this phone.")
         }
         .task {
             await library.addWaitingFiles()

@@ -5,6 +5,10 @@ import SwiftUI
 struct OpenChapter: Identifiable, Equatable {
     let item: LibraryItem
     let chapter: Chapter
+    /// Whether it shows what friends wrote. Opened in any other way, readers know nothing of the Circle.
+    var isInCircle = false
+    /// The conversation to open it at.
+    var thread: String?
     var id: Int64 { chapter.id }
 }
 
@@ -21,6 +25,8 @@ final class LibraryStore: ObservableObject {
 
     /// Called with the id of a title once more of it was read.
     var onRead: (Int64) -> Void = { _ in }
+    /// Called with the chapters that were finished.
+    var onFinished: ([Chapter]) -> Void = { _ in }
 
     let database: LibraryDatabase
     let folder: URL
@@ -33,7 +39,7 @@ final class LibraryStore: ObservableObject {
 
     init(folder: URL = .applicationSupportDirectory.appendingPathComponent("Atreides")) {
         self.folder = folder
-        for name in ["Books", "Covers"] {
+        for name in ["Books", "Covers", "Manga"] {
             try? FileManager.default.createDirectory(at: folder.appendingPathComponent(name), withIntermediateDirectories: true)
         }
         do {
@@ -116,7 +122,8 @@ final class LibraryStore: ObservableObject {
         }
     }
 
-    func url(of item: LibraryItem) -> URL { folder.appendingPathComponent("Books/\(item.url)") }
+    /// The file of a book, or the folder of the chapters of a manga.
+    func url(of item: LibraryItem) -> URL { folder.appendingPathComponent(item.sourceId == SourceId.files ? "Manga/\(item.url)" : "Books/\(item.url)") }
     func coverURL(of item: LibraryItem) -> URL { covers.appendingPathComponent("\(item.id)") }
 
     // MARK: Chapters
@@ -137,9 +144,36 @@ final class LibraryStore: ObservableObject {
         open(chapter, of: item)
     }
 
+    /// Tells why it can't be read here, such as a title from a backup whose file is on another phone.
+    private func canOpen(_ chapter: Chapter, of item: LibraryItem) -> Bool {
+        if item.needsAndroid {
+            problem = "“\(item.title)” comes from an Android extension, which an iPhone can't run."
+        } else if item.sourceId == SourceId.device, !FileManager.default.fileExists(atPath: url(of: item).path) {
+            problem = "The file “\(item.url)” isn't on this phone. Add it under Discover, and you go on where you were."
+        } else if item.sourceId == SourceId.files, !FileManager.default.fileExists(atPath: folder.appendingPathComponent("Manga/\(chapter.url)").path) {
+            problem = "The file “\(chapter.url)” isn't on this phone. Add it under Discover."
+        } else {
+            return true
+        }
+        return false
+    }
+
     func open(_ chapter: Chapter, of item: LibraryItem) {
-        addReadingStart(chapter)
+        guard canOpen(chapter, of: item) else { return }
+        // Looking at the timer of a paper book isn't reading yet
+        if item.sourceId != SourceId.paper { addReadingStart(chapter) }
         opened = OpenChapter(item: self.item(item.id) ?? item, chapter: chapter)
+    }
+
+    /// - Parameter chapter: the one to open, or nil to go on where the title was left.
+    func openInCircle(_ item: LibraryItem, at chapter: Chapter? = nil, thread: String? = nil) {
+        guard let chapter = chapter ?? nextChapter(of: item) else {
+            problem = "“\(item.title)” has no chapters yet."
+            return
+        }
+        guard canOpen(chapter, of: item) else { return }
+        addReadingStart(chapter)
+        opened = OpenChapter(item: self.item(item.id) ?? item, chapter: chapter, isInCircle: true, thread: thread)
     }
 
     func addReadingStart(_ chapter: Chapter) {
@@ -154,14 +188,20 @@ final class LibraryStore: ObservableObject {
         guard !isIncognito else { return }
         attempt { try database.setPlace(place, isRead: isRead, of: chapter.id) }
         refresh(chapter.itemId)
-        if isRead { onRead(chapter.itemId) }
+        if isRead {
+            onRead(chapter.itemId)
+            onFinished([chapter])
+        }
     }
 
     func setRead(_ isRead: Bool, _ chapters: [Chapter]) {
         guard let item = chapters.first?.itemId else { return }
         attempt { try database.setRead(isRead, of: chapters.map(\.id)) }
         refresh(item)
-        if isRead { onRead(item) }
+        if isRead {
+            onRead(item)
+            onFinished(chapters)
+        }
     }
 
     func setFinished(_ isFinished: Bool, _ item: LibraryItem) { setRead(isFinished, chapters(of: item)) }
@@ -181,7 +221,10 @@ final class LibraryStore: ObservableObject {
     private func add(_ url: URL) async throws {
         let isScoped = url.startAccessingSecurityScopedResource()
         defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
-        let copy = free(url.lastPathComponent, in: folder.appendingPathComponent("Books"))
+        if MangaFile.types.contains(url.pathExtension.lowercased()) { return try await addManga(url) }
+        let waiting = folder.appendingPathComponent("Books/\(url.lastPathComponent)")
+        let isAwaited = try database.item(source: SourceId.device, url: url.lastPathComponent) != nil && !FileManager.default.fileExists(atPath: waiting.path)
+        let copy = isAwaited ? waiting : free(url.lastPathComponent, in: folder.appendingPathComponent("Books"))
         try FileManager.default.copyItem(at: url, to: copy)
         do {
             let book = try await Task.detached { try BookFile.read(copy) }.value
@@ -193,6 +236,41 @@ final class LibraryStore: ObservableObject {
             try? FileManager.default.removeItem(at: copy)
             throw error
         }
+    }
+
+    /// Adds a file as a chapter of its series.
+    private func addManga(_ url: URL) async throws {
+        let name = url.deletingPathExtension().lastPathComponent
+        let (info, cover) = try await Task.detached {
+            let file = try MangaFile(url: url)
+            return (file.info, file.image(0, width: 480)?.jpegData(compressionQuality: 0.85))
+        }.value
+        let parts = MangaFile.parts(of: name)
+        let series = info.series ?? parts.series
+        let directory = series.replacingOccurrences(of: "/", with: "_")
+        let target = folder.appendingPathComponent("Manga/\(directory)")
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        let copy = target.appendingPathComponent(url.lastPathComponent)
+        // The same chapter again takes the place of the one before
+        try? FileManager.default.removeItem(at: copy)
+        try FileManager.default.copyItem(at: url, to: copy)
+
+        var item = try database.keep(LibraryItem(sourceId: SourceId.files, url: directory, title: series))
+        item.addedAt = item.addedAt ?? Date()
+        item.author = item.author ?? info.author
+        item.artist = item.artist ?? info.artist
+        item.summary = item.summary ?? info.summary
+        if item.genres.isEmpty { item.genres = info.genres }
+        item.isInitialized = true
+        try database.update(item)
+        let chapter = Chapter(url: "\(directory)/\(url.lastPathComponent)", name: info.title ?? name, number: info.number ?? parts.number)
+        let all = try database.chapters(of: item.id).filter { $0.url != chapter.url } + [chapter]
+        try database.sync(all.sorted { first, second in
+            if let first = first.number, let second = second.number, first != second { return first > second }
+            return first.name.localizedStandardCompare(second.name) == .orderedDescending
+        }, of: item.id)
+        if let cover, !FileManager.default.fileExists(atPath: coverURL(of: item).path) { try cover.write(to: coverURL(of: item)) }
+        refresh(item.id)
     }
 
     /// Keeps what a book tells about itself, and the one chapter it has.
@@ -229,7 +307,7 @@ final class LibraryStore: ObservableObject {
     /// Books put into the app's folder from a computer or the Files app.
     func addWaitingFiles() async {
         let files = (try? FileManager.default.contentsOfDirectory(at: .documentsDirectory, includingPropertiesForKeys: nil)) ?? []
-        for file in files where BookFile.types.contains(file.pathExtension.lowercased()) {
+        for file in files where (BookFile.types + MangaFile.types).contains(file.pathExtension.lowercased()) {
             do {
                 try await add(file)
                 try FileManager.default.removeItem(at: file)

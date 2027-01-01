@@ -50,7 +50,7 @@ final class MyAnimeList: Tracker {
             guard let node = entry["node"], let id = node["id"]?.int, let title = node["title"]?.string else { return nil }
             let kind = node["media_type"]?.string ?? ""
             guard kind.contains("novel") == (type != .manga) else { return nil }
-            let details = [kind.replacingOccurrences(of: "_", with: " ").capitalized, node["status"]?.string?.replacingOccurrences(of: "_", with: " ").capitalized, node["start_date"]?.string]
+            let details: [String?] = [kind.replacingOccurrences(of: "_", with: " ").capitalized, node["status"]?.string?.replacingOccurrences(of: "_", with: " ").capitalized, node["start_date"]?.string]
             return TrackResult(
                 id: Int64(id), title: title, url: "https://myanimelist.net/manga/\(id)",
                 cover: node[path: "main_picture", "large"]?.string ?? node[path: "main_picture", "medium"]?.string,

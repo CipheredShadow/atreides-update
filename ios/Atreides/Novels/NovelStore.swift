@@ -134,12 +134,22 @@ final class NovelStore: ObservableObject {
 
     func plugin(_ id: Int64) -> NovelPlugin? { installed.first { $0.sourceId == id } }
 
+    /// Names of sources from a backup, which this app may not have.
+    private static var remembered: [Int64: String] {
+        (UserDefaults.standard.dictionary(forKey: "source_names") as? [String: String] ?? [:]).reduce(into: [:]) { if let id = Int64($1.key) { $0[id] = $1.value } }
+    }
+
+    static func remember(_ names: [Int64: String]) {
+        let all = remembered.merging(names.filter { !$0.value.isBlank }) { $1 }
+        UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: all.map { (String($0), $1) }), forKey: "source_names")
+    }
+
     func name(of source: Int64) -> String {
         switch source {
         case SourceId.files, SourceId.device: "On this device"
         case SourceId.dropbox: "Dropbox"
         case SourceId.paper: "Paper book"
-        default: plugin(source)?.listing.name ?? "Unknown source"
+        default: plugin(source)?.listing.name ?? Self.remembered[source] ?? "Unknown source"
         }
     }
 
