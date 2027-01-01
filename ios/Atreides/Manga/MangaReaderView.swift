@@ -176,6 +176,7 @@ struct MangaReaderView: View {
             .statusBarHidden(!showsMenu)
         }
         .tint(Palette.primary)
+        .preferredColorScheme(.dark)
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .chapters: chapters

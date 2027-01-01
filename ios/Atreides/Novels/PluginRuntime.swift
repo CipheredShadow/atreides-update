@@ -206,15 +206,16 @@ final class PluginRequests: NSObject, URLSessionTaskDelegate, @unchecked Sendabl
         condition.unlock()
         do {
             let asked = try JSONDecoder().decode(Request.self, from: Data(json.utf8))
-            let task = session.dataTask(with: try urlRequest(asked)) { [weak self] data, response, error in
+            let request = try urlRequest(asked)
+            condition.lock()
+            defer { condition.unlock() }
+            // A session that has ended crashes the app when it is asked for more
+            guard !isCancelled else { return id }
+            let task = session.dataTask(with: request) { [weak self] data, response, error in
                 self?.finish(id, data, response as? HTTPURLResponse, error)
             }
-            condition.lock()
             if !asked.followRedirects { staysAtRedirect.insert(task.taskIdentifier) }
-            let isCancelled = isCancelled
-            condition.unlock()
             task.resume()
-            if isCancelled { task.cancel() }
         } catch {
             fail(id, error)
         }

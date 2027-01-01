@@ -31,6 +31,8 @@ struct PDFReaderView: View {
             .background(Palette.background)
             .navigationTitle(opened.item.title)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Palette.background, for: .navigationBar, .bottomBar)
+            .toolbarBackground(.visible, for: .navigationBar, .bottomBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", action: { dismiss() }) }
                 ToolbarItemGroup(placement: .primaryAction) {

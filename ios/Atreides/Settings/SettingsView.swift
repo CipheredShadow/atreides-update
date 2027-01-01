@@ -33,8 +33,11 @@ private struct AppearanceSettings: View {
 
     var body: some View {
         Form {
-            Picker("Theme", selection: $appearance) { ForEach(Appearance.allCases, id: \.self) { Text($0.rawValue.capitalized) } }.pickerStyle(.inline)
-            Picker("Color", selection: $accent) { ForEach(Accent.allCases, id: \.self) { Text($0.rawValue.capitalized) } }.pickerStyle(.inline)
+            Group {
+                Picker("Theme", selection: $appearance) { ForEach(Appearance.allCases, id: \.self) { Text($0.rawValue.capitalized) } }.pickerStyle(.inline)
+                Picker("Color", selection: $accent) { ForEach(Accent.allCases, id: \.self) { Text($0.rawValue.capitalized) } }.pickerStyle(.inline)
+            }
+            .listRowBackground(Palette.card)
         }
         .settingsLook("Appearance")
     }
@@ -49,28 +52,31 @@ private struct LibrarySettings: View {
 
     var body: some View {
         Form {
-            Section {
-                NavigationLink("Categories") { CategoriesView() }
-            }
-            Section {
-                Picker("Look for new chapters", selection: $hours) {
-                    Text("Only by hand").tag(0)
-                    Text("Every 6 hours").tag(6)
-                    Text("Every 12 hours").tag(12)
-                    Text("Every day").tag(24)
-                    Text("Every week").tag(168)
+            Group {
+                Section {
+                    NavigationLink("Categories") { CategoriesView() }
                 }
-                Toggle("Skip completed novels", isOn: $skipsCompleted)
-            } header: {
-                Text("Updates")
-            } footer: {
-                Text("iPhone apps can't do this while they are closed, so it happens when you open Atreides.")
+                Section {
+                    Picker("Look for new chapters", selection: $hours) {
+                        Text("Only by hand").tag(0)
+                        Text("Every 6 hours").tag(6)
+                        Text("Every 12 hours").tag(12)
+                        Text("Every day").tag(24)
+                        Text("Every week").tag(168)
+                    }
+                    Toggle("Skip completed novels", isOn: $skipsCompleted)
+                } header: {
+                    Text("Updates")
+                } footer: {
+                    Text("iPhone apps can't do this while they are closed, so it happens when you open Atreides.")
+                }
+                Section("Downloads") {
+                    Toggle("Download new chapters", isOn: $downloadsNew)
+                    Toggle("Only on Wi-Fi", isOn: $onlyWifi)
+                    Toggle("Delete after reading", isOn: $deletesRead)
+                }
             }
-            Section("Downloads") {
-                Toggle("Download new chapters", isOn: $downloadsNew)
-                Toggle("Only on Wi-Fi", isOn: $onlyWifi)
-                Toggle("Delete after reading", isOn: $deletesRead)
-            }
+            .listRowBackground(Palette.card)
         }
         .settingsLook("Library and downloads")
     }
@@ -84,12 +90,15 @@ private struct ReaderSettings: View {
 
     var body: some View {
         Form {
-            Section("Manga") {
-                Picker("Usual reading mode", selection: $mode) { ForEach(MangaMode.allCases, id: \.self) { Text($0.name) } }
-                Toggle("Show the page number", isOn: $showsPageNumber)
+            Group {
+                Section("Manga") {
+                    Picker("Usual reading mode", selection: $mode) { ForEach(MangaMode.allCases, id: \.self) { Text($0.name) } }
+                    Toggle("Show the page number", isOn: $showsPageNumber)
+                }
+                Section("Novels and books") { SpeechRatePicker(rate: $rate) }
+                Section { Toggle("Keep the screen on", isOn: $keepsScreenOn) } footer: { Text("Text size, colors and margins are in the reader itself, under the letters at the top.") }
             }
-            Section("Novels and books") { SpeechRatePicker(rate: $rate) }
-            Section { Toggle("Keep the screen on", isOn: $keepsScreenOn) } footer: { Text("Text size, colors and margins are in the reader itself, under the letters at the top.") }
+            .listRowBackground(Palette.card)
         }
         .settingsLook("Reader")
     }
@@ -105,8 +114,11 @@ struct SpeechRatePicker: View {
 private struct BookSettings: View {
     var body: some View {
         Form {
-            Section("Dropbox") { NavigationLink("Account and folder") { DropboxSettings() } }
-            ImportListView()
+            Group {
+                Section("Dropbox") { NavigationLink("Account and folder") { DropboxSettings() } }
+                ImportListView()
+            }
+            .listRowBackground(Palette.card)
         }
         .settingsLook("Books")
     }
@@ -123,28 +135,31 @@ struct DataSettings: View {
 
     var body: some View {
         Form {
-            Section {
-                Button("Create a backup") { Task { sending = await backups.create().map(FileToSend.init) } }
-                Button("Restore a backup") { isChoosing = true }
-                Picker("Back up automatically", selection: $days) {
-                    Text("Off").tag(0)
-                    Text("Every day").tag(1)
-                    Text("Every week").tag(7)
+            Group {
+                Section {
+                    Button("Create a backup") { Task { sending = await backups.create().map(FileToSend.init) } }
+                    Button("Restore a backup") { isChoosing = true }
+                    Picker("Back up automatically", selection: $days) {
+                        Text("Off").tag(0)
+                        Text("Every day").tag(1)
+                        Text("Every week").tag(7)
+                    }
+                    if backups.createdAt > 0 { LabeledContent("Last backup", value: Date(timeIntervalSince1970: backups.createdAt).formatted(date: .abbreviated, time: .shortened)) }
+                } header: {
+                    HStack {
+                        Text("Backup")
+                        if backups.isBusy { ProgressView() }
+                    }
+                } footer: {
+                    Text("Takes .tachibk files from Atreides and Mihon on Android, and makes the same kind. Book files and your Circle are not in them. Backups are in the Files app, under On My iPhone > Atreides > Backups.")
                 }
-                if backups.createdAt > 0 { LabeledContent("Last backup", value: Date(timeIntervalSince1970: backups.createdAt).formatted(date: .abbreviated, time: .shortened)) }
-            } header: {
-                HStack {
-                    Text("Backup")
-                    if backups.isBusy { ProgressView() }
+                .disabled(backups.isBusy)
+                Section("Storage") {
+                    ForEach(sizes, id: \.name) { LabeledContent($0.name, value: ByteCountFormatter.string(fromByteCount: $0.bytes, countStyle: .file)) }
+                    Button("Clear website logins and cookies", role: .destructive) { isClearing = true }
                 }
-            } footer: {
-                Text("Takes .tachibk files from Atreides and Mihon on Android, and makes the same kind. Book files and your Circle are not in them. Backups are in the Files app, under On My iPhone > Atreides > Backups.")
             }
-            .disabled(backups.isBusy)
-            Section("Storage") {
-                ForEach(sizes, id: \.name) { LabeledContent($0.name, value: ByteCountFormatter.string(fromByteCount: $0.bytes, countStyle: .file)) }
-                Button("Clear website logins and cookies", role: .destructive) { isClearing = true }
-            }
+            .listRowBackground(Palette.card)
         }
         .settingsLook("Backup and storage")
         .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.data]) { if case let .success(file) = $0 { Task { await backups.restore(file) } } }
@@ -175,22 +190,25 @@ private struct SecuritySettings: View {
 
     var body: some View {
         Form {
-            Section {
-                Toggle("Lock with Face ID or passcode", isOn: Binding(get: { isLocking }, set: { isOn in
-                    // Turned on or off only by who can unlock it
-                    Task { if await lock.authenticate() { isLocking = isOn } }
-                }))
-                if isLocking {
-                    Picker("Lock", selection: $minutes) {
-                        Text("Right away").tag(0)
-                        Text("After 1 minute").tag(1)
-                        Text("After 5 minutes").tag(5)
-                        Text("After 30 minutes").tag(30)
-                        Text("Only when the app was closed").tag(-1)
+            Group {
+                Section {
+                    Toggle("Lock with Face ID or passcode", isOn: Binding(get: { isLocking }, set: { isOn in
+                        // Turned on or off only by who can unlock it
+                        Task { if await lock.authenticate() { isLocking = isOn } }
+                    }))
+                    if isLocking {
+                        Picker("Lock", selection: $minutes) {
+                            Text("Right away").tag(0)
+                            Text("After 1 minute").tag(1)
+                            Text("After 5 minutes").tag(5)
+                            Text("After 30 minutes").tag(30)
+                            Text("Only when the app was closed").tag(-1)
+                        }
                     }
                 }
+                Section { Toggle("Hide the app in the app switcher", isOn: $hides) }
             }
-            Section { Toggle("Hide the app in the app switcher", isOn: $hides) }
+            .listRowBackground(Palette.card)
         }
         .settingsLook("Security")
     }

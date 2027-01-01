@@ -19,7 +19,8 @@ struct CoverView: View {
                 if let image = image ?? CoverCache.images.object(forKey: key as NSString) {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
-                    designed
+                    // In the dark its colors would be the brightest on the screen
+                    designed.environment(\.colorScheme, .light)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 8))

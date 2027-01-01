@@ -8,15 +8,17 @@ final class NovelTests: XCTestCase {
     var fetchApi = require("@libs/fetch").fetchApi;
     exports.default = {
       id: "site", name: "Site", version: "1.0.0", site: "https://novels.example",
-      popularNovels: async function (page) { return page > 1 ? [] : [{ name: "First", path: "/1", cover: "//img.example/1.jpg" }]; },
-      searchNovels: async function (term) { return [{ name: term, path: "/2" }]; },
-      parseNovel: async function (path) {
-        var count = Number(await (await fetchApi("https://novels.example/count")).text());
+      popularNovels: function (page) { return Promise.resolve(page > 1 ? [] : [{ name: "First", path: "/1", cover: "//img.example/1.jpg" }]); },
+      searchNovels: function (term) { return Promise.resolve([{ name: term, path: "/2" }]); },
+      parseNovel: function (path) {
+        return fetchApi("https://novels.example/count").then(function (response) { return response.text(); }).then(function (text) {
+        var count = Number(text);
         var chapters = [];
         for (var i = 1; i <= count; i++) chapters.push({ name: "Chapter " + i, path: "/c" + i });
         return { path: path, name: "First", author: "Someone", genres: "Fantasy, Action", status: "Ongoing", summary: " Long ago ", chapters: chapters };
+        });
       },
-      parseChapter: async function (path) { return "<p>Text of " + path + "</p><img src='/a.png'><script>alert(1)</script>"; }
+      parseChapter: function (path) { return Promise.resolve("<p>Text of " + path + "</p><img src='/a.png'><script>alert(1)</script>"); }
     };
     """
 

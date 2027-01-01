@@ -95,7 +95,7 @@ struct TitleView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(item.title).font(.sectionTitle).textSelection(.enabled)
                 if let author = item.author, !author.isBlank { Text(author).font(.subheadline).foregroundStyle(Palette.secondaryText) }
-                Text([LibraryItem.statuses[min(max(item.status, 0), 8)], novels.name(of: item.sourceId)].filter { !$0.isEmpty }.joined(separator: " · "))
+                Text([item.type == .book ? "" : LibraryItem.statuses[min(max(item.status, 0), 8)], novels.name(of: item.sourceId)].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.footnote).foregroundStyle(Palette.secondaryText)
                 if item.addedAt != nil { Text(item.progressText).font(.footnote.weight(.semibold)).foregroundStyle(Palette.primary) }
                 StarRating(halfStars: item.halfStars) { stars in library.update(item.id) { $0.halfStars = stars } }

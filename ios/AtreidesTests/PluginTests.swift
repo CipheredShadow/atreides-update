@@ -31,25 +31,42 @@ final class PluginTests: XCTestCase {
     var fetchApi = require("@libs/fetch").fetchApi;
     var cheerio = require("cheerio");
     var storage = require("@libs/storage").storage;
+    // As the plugins are published, which the engine doesn't run native async functions of
+    function go(body) {
+      return new Promise(function (resolve, reject) {
+        var steps = body();
+        function next(value) {
+          try { var step = steps.next(value); } catch (error) { return reject(error); }
+          if (step.done) resolve(step.value); else Promise.resolve(step.value).then(next, reject);
+        }
+        next();
+      });
+    }
     class Plugin {
       constructor() {
         this.id = "fixture"; this.name = "Fixture"; this.version = "1.0.0"; this.site = "https://novels.example/";
         this.filters = { order: { type: "Picker", label: "Order", value: "new", options: [{ label: "New", value: "new" }] } };
         this.imageRequestInit = { headers: { Referer: "https://novels.example/" } };
       }
-      async popularNovels(page, options) {
-        var body = await (await fetchApi(this.site + "list?page=" + page + "&order=" + options.filters.order.value)).text();
+      popularNovels(page, options) {
+        var site = this.site;
+        return go(function* () {
+        var body = yield (yield fetchApi(site + "list?page=" + page + "&order=" + options.filters.order.value)).text();
         var $ = cheerio.load(body);
         return $("a").map(function () { return { name: $(this).text(), path: $(this).attr("href") }; }).get();
+        });
       }
-      async parseNovel(path) {
+      parseNovel(path) {
+        var site = this.site;
+        return go(function* () {
         storage.set("last", path);
-        await new Promise(function (resolve) { setTimeout(resolve, 20); });
-        var found = await Promise.all([1, 2, 3].map(async n => (await fetchApi("https://novels.example/c" + n)).json()));
+        yield new Promise(function (resolve) { setTimeout(resolve, 20); });
+        var found = yield Promise.all([1, 2, 3].map(n => fetchApi("https://novels.example/c" + n).then(r => r.json())));
         return { path: path, name: storage.get("last"), chapters: found.map(c => ({ name: c.name, path: "/c" + c.n, chapterNumber: c.n })) };
+        });
       }
-      async parseChapter(path) { return await (await fetchApi("https://never.example/" + path)).text(); }
-      async searchNovels(term) { throw new Error("No search for " + term); }
+      parseChapter(path) { return go(function* () { return yield (yield fetchApi("https://never.example/" + path)).text(); }); }
+      searchNovels(term) { return go(function* () { throw new Error("No search for " + term); }); }
     }
     exports.default = new Plugin();
     """

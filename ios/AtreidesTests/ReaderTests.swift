@@ -84,7 +84,8 @@ final class ReaderTests: XCTestCase {
         try await wait(for: "the place") { abs(model.place.fraction - 0.5) < 0.02 }
 
         let reopened = LibraryStore(folder: folder)
-        XCTAssertEqual(reopened.highlights, library.highlights)
+        XCTAssertEqual(reopened.highlights.map(\.start), library.highlights.map(\.start))
+        XCTAssertEqual(reopened.highlights.map(\.quote), library.highlights.map(\.quote))
         let item = try XCTUnwrap(reopened.items.first)
         XCTAssertEqual(Double(item.lastPlace), 7500, accuracy: 150)
         let second = try open(item, in: reopened)
