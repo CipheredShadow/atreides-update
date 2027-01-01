@@ -1,0 +1,34 @@
+/* Adapted from https://github.com/lnreader/lnreader
+   Copyright (c) 2021 Rajarshee Chatterjee, MIT */
+@font-face { font-family: Literata; src: url('atreides-book://book/app-font/literata.ttf'); font-weight: 200 900; }
+html { overflow-x: hidden; word-wrap: break-word; }
+body {
+  margin: 0;
+  padding: 24px var(--reader-margin) 40px;
+  font-size: var(--reader-font-size);
+  line-height: var(--reader-line-height);
+  font-family: var(--reader-font);
+  text-align: var(--reader-align);
+  color: var(--reader-text);
+  background-color: var(--reader-background);
+  -webkit-tap-highlight-color: transparent;
+}
+::selection { color: var(--reader-background); background-color: var(--reader-accent); }
+a { color: var(--reader-accent); }
+hr { margin: 20px 0; }
+sup { line-height: 0.1em; }
+img { display: block; margin: 0 auto; width: auto; height: auto; max-width: 100%; }
+pre { white-space: pre-wrap; }
+table { display: block; overflow-x: auto; border-collapse: collapse; }
+td, th { padding: 10px; border: 1px solid; }
+mark[data-highlight] { color: inherit; }
+mark[data-found] { color: var(--reader-background); background: var(--reader-accent); border-radius: 3px; }
+mark[data-spoken] {
+  color: inherit; background: none;
+  text-decoration: underline; text-decoration-color: var(--reader-accent); text-decoration-thickness: 2px;
+}
+#reader-next {
+  display: block; width: 100%; min-height: 48px; margin-top: 40px; padding: 12px;
+  border: 1px solid var(--reader-accent); border-radius: 24px;
+  background: transparent; color: var(--reader-accent); font: inherit;
+}
