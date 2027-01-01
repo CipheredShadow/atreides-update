@@ -1,12 +1,13 @@
 import SwiftUI
 
 enum HomeTab: String, CaseIterable {
-    case today, library, discover, you
+    case today, library, updates, discover, you
 
     var icon: String {
         switch self {
         case .today: "sun.max"
         case .library: "books.vertical"
+        case .updates: "bell"
         case .discover: "safari"
         case .you: "person"
         }
@@ -15,22 +16,28 @@ enum HomeTab: String, CaseIterable {
 
 struct HomeView: View {
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var novels: NovelStore
+    @EnvironmentObject private var dropbox: DropboxStore
     @State private var tab = UserDefaults.standard.string(forKey: "tab").flatMap(HomeTab.init) ?? .today
 
     var body: some View {
         TabView(selection: $tab) {
             page(.today) { TodayView(openDiscover: { tab = .discover }) }
             page(.library) { LibraryView(openDiscover: { tab = .discover }) }
+            page(.updates) { UpdatesView() }
             page(.discover) { DiscoverView() }
             page(.you) { YouView() }
         }
         .tint(Palette.primary)
         .fullScreenCover(item: $library.opened) { opened in
             if opened.item.isPDF {
-                PDFReaderView(opened: opened) { library.url(of: opened.item) }
+                PDFReaderView(opened: opened) {
+                    opened.item.sourceId == SourceId.dropbox ? try await dropbox.open(opened.item) : library.url(of: opened.item)
+                }
             } else {
-                TextReaderView(opened, library: library) { item, _ in
-                    let url = library.url(of: item)
+                TextReaderView(opened, library: library) { item, chapter in
+                    if !item.isFile { return try await novels.text(of: chapter, source: item.sourceId) }
+                    let url = item.sourceId == SourceId.dropbox ? try await dropbox.open(item) : library.url(of: item)
                     return try await Task.detached { try EpubText(url: url) }.value
                 }
             }

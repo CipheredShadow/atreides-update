@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct DiscoverView: View {
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var novels: NovelStore
     @State private var isChoosing = false
     @State private var isAdding = false
 
@@ -23,10 +24,60 @@ struct DiscoverView: View {
                     .card()
                 }
                 .buttonStyle(.plain)
+
+                NavigationLink { DropboxView() } label: {
+                    HStack(spacing: 16) {
+                        Image(systemName: "cloud").font(.title2).foregroundStyle(Palette.primary)
+                        VStack(alignment: .leading) {
+                            Text("Dropbox books").font(.headline)
+                            Text("Read from the cloud").font(.subheadline).foregroundStyle(Palette.secondaryText)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(Palette.secondaryText)
+                    }
+                    .card()
+                }
+                .buttonStyle(.plain)
+
+                HStack {
+                    Text("Novels").font(.sectionTitle)
+                    Spacer()
+                    NavigationLink { NovelExtensionsView() } label: {
+                        Text(novels.updates.isEmpty ? "Extensions" : "Extensions (\(novels.updates.count))")
+                    }
+                }
+                if novels.installed.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Install an extension to find novels on its site.").foregroundStyle(Palette.secondaryText)
+                        NavigationLink("Browse extensions") { NovelExtensionsView() }.buttonStyle(PrimaryButton())
+                    }
+                    .card()
+                } else {
+                    NavigationLink { SearchAllView() } label: { Label("Search all", systemImage: "magnifyingglass").card() }.buttonStyle(.plain)
+                    ForEach(novels.installed) { plugin in
+                        NavigationLink { SourceView(source: plugin.sourceId) } label: {
+                            HStack(spacing: 12) {
+                                AsyncImage(url: plugin.listing.iconUrl.flatMap(URL.init(string:))) { $0.resizable().scaledToFit() } placeholder: { Palette.selected }
+                                    .frame(width: 32, height: 32)
+                                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading) {
+                                    Text(plugin.listing.name).font(.headline)
+                                    Text(plugin.listing.language).font(.caption).foregroundStyle(Palette.secondaryText)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(Palette.secondaryText)
+                            }
+                            .card()
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
             }
             .padding(.vertical)
         }
         .contentMargin()
+        .task { if !novels.installed.isEmpty, novels.available.isEmpty { await novels.refresh() } }
         .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.epub, .pdf], allowsMultipleSelection: true) { result in
             switch result {
             case let .success(urls):

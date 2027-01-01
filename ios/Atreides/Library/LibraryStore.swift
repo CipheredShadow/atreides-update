@@ -19,6 +19,9 @@ final class LibraryStore: ObservableObject {
     @Published var opened: OpenChapter?
     @Published var problem: String?
 
+    /// Called with the id of a title once more of it was read.
+    var onRead: (Int64) -> Void = { _ in }
+
     let database: LibraryDatabase
     let folder: URL
     private var covers: URL { folder.appendingPathComponent("Covers") }
@@ -151,12 +154,14 @@ final class LibraryStore: ObservableObject {
         guard !isIncognito else { return }
         attempt { try database.setPlace(place, isRead: isRead, of: chapter.id) }
         refresh(chapter.itemId)
+        if isRead { onRead(chapter.itemId) }
     }
 
     func setRead(_ isRead: Bool, _ chapters: [Chapter]) {
         guard let item = chapters.first?.itemId else { return }
         attempt { try database.setRead(isRead, of: chapters.map(\.id)) }
         refresh(item)
+        if isRead { onRead(item) }
     }
 
     func setFinished(_ isFinished: Bool, _ item: LibraryItem) { setRead(isFinished, chapters(of: item)) }
@@ -274,6 +279,8 @@ final class LibraryStore: ObservableObject {
             try database.addHistory(chapter, at: Date(), seconds: seconds)
         }
         activity.add(session)
+        // How far into a book the user got, once they leave it
+        onRead(chapter.itemId)
     }
 }
 

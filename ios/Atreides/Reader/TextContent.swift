@@ -1,4 +1,5 @@
 import Foundation
+import SwiftSoup
 
 /// A part of a text, which is shown as one page.
 struct TextSection: Equatable {
@@ -36,5 +37,20 @@ struct NovelText: TextContent {
     func resource(at path: String) async -> Data? {
         guard let url = ReaderPage.onlineImage(of: path) else { return nil }
         return await getImage(url)
+    }
+}
+
+extension NovelText {
+    /// The same text with its images inside.
+    static func withImages(_ html: String, base: String, getImage: @Sendable (URL) async -> Data?) async -> String {
+        guard let document = try? SwiftSoup.parse(html, base), let images = try? document.select("img").array(), !images.isEmpty else { return html }
+        for image in images {
+            guard let address = try? ReaderPage.source(of: image), !address.hasPrefix("data:") else { continue }
+            _ = try? image.attr("src", address)
+            guard let url = (try? image.absUrl("src")).flatMap(URL.init(string:)), let data = await getImage(url) else { continue }
+            for name in ReaderPage.lazySources { _ = try? image.removeAttr(name) }
+            _ = try? image.attr("src", "data:image/jpeg;base64,\(data.base64EncodedString())")
+        }
+        return (try? document.outerHtml()) ?? html
     }
 }

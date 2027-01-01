@@ -1,5 +1,13 @@
 import Foundation
 
+extension URL {
+    /// Takes addresses with characters that older versions of iOS refuse, such as brackets.
+    init?(lenient address: String) {
+        let escaped = [" ": "%20", "[": "%5B", "]": "%5D", "|": "%7C"].reduce(address) { $0.replacingOccurrences(of: $1.key, with: $1.value) }
+        self.init(string: escaped)
+    }
+}
+
 /// Requests to sites, as the browser in the app would make them, so that both share their cookies.
 enum Web {
     struct Problem: LocalizedError {

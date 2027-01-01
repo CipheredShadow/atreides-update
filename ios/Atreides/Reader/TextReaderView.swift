@@ -92,10 +92,10 @@ struct TextReaderView: View {
         ToolbarItemGroup(placement: .bottomBar) {
             Button { sheet = .contents } label: { Image(systemName: "list.bullet") }.accessibilityLabel("Contents")
             Spacer()
-            Button(action: model.moveBack) label: { Image(systemName: "chevron.left") }
+            Button(action: model.moveBack) { Image(systemName: "chevron.left") }
                 .disabled(!model.hasPrevious).accessibilityLabel("Previous chapter")
             Text("\(model.total * 100 / TextProgress.maximum)% read").font(.caption).monospacedDigit()
-            Button(action: model.moveForward) label: { Image(systemName: "chevron.right") }
+            Button(action: model.moveForward) { Image(systemName: "chevron.right") }
                 .disabled(!model.hasNext).accessibilityLabel("Next chapter")
             Spacer()
             Button { model.definition = "" } label: { Image(systemName: "character.book.closed") }.accessibilityLabel("Dictionary")

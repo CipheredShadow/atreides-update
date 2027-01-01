@@ -19,7 +19,7 @@ enum ReaderPage {
     }
 
     private static let onlineImages = "online-images/"
-    private static let lazySources = ["data-src", "data-lazy-src", "data-original"]
+    static let lazySources = ["data-src", "data-lazy-src", "data-original"]
 
     /// The body of the file at `path`, with only what is needed to read it.
     static func sanitize(_ document: Document, path: String) throws -> String {
@@ -37,16 +37,17 @@ enum ReaderPage {
     /// The body of a chapter from a site. Its images still go through the app.
     static func sanitizeOnline(_ html: String, base: String) throws -> String {
         let document = try SwiftSoup.parse(html, base)
-        // Sites that load images as they scroll into view have a placeholder where the address belongs
-        for image in try document.select("img").array() {
-            let lazy = try lazySources.map { try image.attr($0).trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
-            if let lazy { try image.attr("src", lazy) }
-        }
+        for image in try document.select("img").array() { try image.attr("src", source(of: image)) }
         return try sanitize(
             document,
             image: { url(of: onlineImages + Data(try $0.absUrl("src").utf8).base64EncodedString().replacingOccurrences(of: "/", with: "_")) },
             link: { try $0.absUrl("href") }
         )
+    }
+
+    /// Sites that load images as they scroll into view have a placeholder where the address belongs.
+    static func source(of image: Element) throws -> String {
+        try (lazySources + ["src"]).map { try image.attr($0).trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty } ?? ""
     }
 
     static func onlineImage(of path: String) -> URL? {

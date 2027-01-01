@@ -9,6 +9,9 @@ struct YouView: View {
             Section {
                 NavigationLink { NotebookView() } label: { Label("Notebook", systemImage: "highlighter") }
                 NavigationLink { DictionaryView() } label: { Label("Dictionary", systemImage: "character.book.closed") }
+                NavigationLink { HistoryView() } label: { Label("History", systemImage: "clock") }
+                NavigationLink { DownloadsView() } label: { Label("Downloads", systemImage: "arrow.down.circle") }
+                NavigationLink { CategoriesView() } label: { Label("Categories", systemImage: "folder") }
                 NavigationLink { StatisticsView() } label: { Label("Statistics", systemImage: "chart.bar") }
             }
             .listRowBackground(Palette.card)

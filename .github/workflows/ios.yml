@@ -47,7 +47,7 @@ jobs:
           python3 -c "
           import json
           for p in json.load(open('/tmp/plugins.json')): print('url = \"%s\"\noutput = \"/tmp/novel-plugins/%s.js\"' % (p['url'].replace(' ', '%20'), p['id'].replace('/', '_')))" > /tmp/plugins.txt
-          curl -fsSL --parallel --retry 3 -K /tmp/plugins.txt || true
+          curl -gfsSL --parallel --retry 3 -K /tmp/plugins.txt || true
           ls /tmp/novel-plugins | wc -l
       - name: Test
         run: |

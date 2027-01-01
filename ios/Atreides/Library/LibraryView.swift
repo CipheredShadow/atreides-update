@@ -2,17 +2,25 @@ import SwiftUI
 
 struct LibraryView: View {
     @EnvironmentObject private var library: LibraryStore
-    @AppStorage("libraryType") private var type = ContentType.book
+    @AppStorage("library_type") private var type = ContentType.book
+    @AppStorage("library_sort") private var sort = LibrarySort.title
+    @AppStorage("library_reversed") private var isReversed = false
+    @AppStorage("library_filter") private var filter = LibraryFilter.all
+    @State private var category: Int64?
     @State private var search = ""
     @State private var removing: LibraryItem?
+    @State private var categorizing: LibraryItem?
     let openDiscover: () -> Void
 
     private var shown: [LibraryItem] {
-        library.items
-            .filter { $0.type == type }
-            .filter { search.isEmpty || "\($0.title) \($0.author ?? "")".localizedCaseInsensitiveContains(search) }
-            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        let found = library.items
+            .filter { $0.type == type && filter.includes($0) }
+            .filter { item in category.map { library.categoriesByItem[item.id]?.contains($0) == true } ?? true }
+            .filter { search.isEmpty || "\($0.title) \($0.author ?? "") \($0.genres.joined(separator: " "))".localizedCaseInsensitiveContains(search) }
+        return sort.sorted(found, isReversed: isReversed)
     }
+
+    private var isNarrowed: Bool { !search.isEmpty || filter != .all || category != nil }
 
     var body: some View {
         ScrollView {
@@ -21,32 +29,40 @@ struct LibraryView: View {
             }
             .pickerStyle(.segmented)
             .padding(.bottom)
+            if !library.categories.isEmpty { categories }
 
             if shown.isEmpty {
                 VStack(spacing: 12) {
-                    Text(search.isEmpty ? "No \(type.title.lowercased()) yet" : "Nothing found").font(.sectionTitle)
-                    if search.isEmpty { Button("Add books", action: openDiscover).buttonStyle(PrimaryButton()) }
+                    Text(isNarrowed ? "Nothing found" : "No \(type.title.lowercased()) yet").font(.sectionTitle)
+                    if isNarrowed {
+                        Button("Show everything") {
+                            search = ""
+                            filter = .all
+                            category = nil
+                        }
+                        .buttonStyle(PrimaryButton())
+                    } else {
+                        Button("Open Discover", action: openDiscover).buttonStyle(PrimaryButton())
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 80)
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 14, alignment: .top)], spacing: 20) {
-                ForEach(shown) { item in
-                    Button { library.open(item) } label: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            CoverView(item: item)
-                            Text(item.title).font(.subheadline.weight(.medium)).lineLimit(2).multilineTextAlignment(.leading)
-                            Text(item.progressText)
-                                .font(.caption).foregroundStyle(Palette.secondaryText)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu { actions(for: item) }
-                }
-            }
+            ItemGrid(items: shown, subtitle: \.progressText) { actions(for: $0) }
         }
         .contentMargin()
         .searchable(text: $search)
+        .toolbar {
+            Menu {
+                Picker("Show", selection: $filter) { ForEach(LibraryFilter.allCases, id: \.self) { Text($0.name) } }
+                Picker("Sort by", selection: $sort) { ForEach(LibrarySort.allCases, id: \.self) { Text($0.name) } }
+                Toggle("Reverse order", isOn: $isReversed)
+            } label: {
+                Image(systemName: filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+            }
+            .accessibilityLabel("Filter and sort")
+        }
+        .sheet(item: $categorizing) { CategoryPicker(item: $0) }
         .confirmationDialog(
             "Remove “\(removing?.title ?? "")”?",
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
@@ -54,12 +70,34 @@ struct LibraryView: View {
         ) {
             Button("Remove", role: .destructive) { removing.map(library.remove) }
         } message: {
-            Text("The book and its highlights are deleted from this app.")
+            Text("The files of books on this device are deleted from this app.")
         }
+    }
+
+    private var categories: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack {
+                chip("All", nil)
+                ForEach(library.categories) { chip($0.name, $0.id) }
+            }
+        }
+        .padding(.bottom)
+    }
+
+    private func chip(_ name: String, _ id: Int64?) -> some View {
+        Button(name) { category = id }
+            .font(.subheadline.weight(category == id ? .semibold : .regular))
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .background(category == id ? Palette.selected : Palette.card, in: Capsule())
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(category == id ? .isSelected : [])
     }
 
     @ViewBuilder
     private func actions(for item: LibraryItem) -> some View {
+        Button(item.openedAt == nil ? "Start reading" : "Continue") { library.open(item) }
+        Button("Categories") { categorizing = item }
         Menu("Change type") {
             ForEach(ContentType.allCases, id: \.self) { type in
                 Button(type.title) { library.update(item.id) { $0.type = type } }
