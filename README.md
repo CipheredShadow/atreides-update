@@ -1,11 +1,11 @@
 <div align="center">
 
-<img src="./.github/assets/logo.svg" alt="Atreides logo" width="96"/>
+<img src="./.github/assets/logo.svg" alt="Atreides Circle logo" width="96"/>
 
-# Atreides
+# Atreides Circle
 
 **Manga, novels and books in one Android app.**<br>
-Read them, keep your place, and track them where you already do.
+Read them, track them, and share them with a few friends.
 
 Android 8.0 or newer · [Apache-2.0](./LICENSE) · Built on [Mihon](https://github.com/mihonapp/mihon)
 
@@ -16,7 +16,31 @@ Android 8.0 or newer · [Apache-2.0](./LICENSE) · Built on [Mihon](https://gith
 
 </div>
 
-## What it does
+This is [Atreides](https://github.com/CipheredShadow/Atreides) with **Circle** added: one private space for a small group of friends. It installs next to Atreides as its own app.
+
+## Circle
+
+Circle is the fourth tab in the library.
+
+- **Our shelf:** recommend a title to everyone or to chosen friends, with a note and a rating. Each card shows how far everyone is.
+- **Together:** who is reading what, and who is in your Circle.
+- **Notes:** every comment in one place.
+- **Comments where they belong:** hold a word in a novel or EPUB, or a spot on a manga or PDF page, and tap **Comment**. Friends see it marked at the same place, and can reply or settle it.
+- **No spoilers:** a comment stays closed until you reach its place. You can also keep one closed until a chapter or a date.
+
+Comments only show when you open a title with **Read in Circle**. Opened from your own library, it reads as it always did.
+
+### Sharing with friends
+
+**There is no automatic sync yet.** What you write stays on your phone until you send it:
+
+1. Open **Library > Circle > Together** and tap **Send my Circle file**, for example on WhatsApp.
+2. Your friend saves the file and taps **Add a friend's Circle file**.
+3. They send you theirs the same way. Send yours again whenever you have news.
+
+The file holds your recommendations, comments and reading status, but never the books themselves. Everyone needs their own copy of a title. Comments on a line match best when everyone uses the same source or the same file.
+
+## What else it does
 
 ### One library, three shelves
 
@@ -31,7 +55,7 @@ Manga, novels and books each have their own tab, progress and trackers. Manga co
 | **Books** | EPUB and PDF files from a folder on your phone or from your Dropbox |
 | **Paper books** | Look one up on Open Library, then time your reading and log pages |
 
-Atreides comes with no extensions and no content. You add your own.
+Atreides Circle comes with no extensions and no content. You add your own.
 
 ### A reader made for text
 
@@ -53,17 +77,17 @@ There is also a yearly goal, a daily reading streak, half-star ratings, statisti
 
 ### Bring your library
 
-Atreides restores `.tachibk` backups from Mihon. It installs next to Mihon as a separate app.
+Atreides Circle restores `.tachibk` backups from Atreides and Mihon. Backups don't include your Circle.
 
 ## Get it
 
-Download the APK from the [latest release](https://github.com/CipheredShadow/Atreides/releases/latest) and open it on your phone. It is a test build for 64-bit ARM phones, so Android may warn about an unknown developer.
+Download the APK from the [latest release](https://github.com/CipheredShadow/atreides-update/releases/latest) and open it on your phone. It is a test build for 64-bit ARM phones, so Android may warn about an unknown developer.
 
 To build it yourself you need JDK 21 and the Android SDK:
 
 ```sh
-git clone https://github.com/CipheredShadow/Atreides.git
-cd Atreides
+git clone https://github.com/CipheredShadow/atreides-update.git
+cd atreides-update
 ./gradlew :app:assembleDebug
 ```
 
@@ -73,22 +97,23 @@ If you publish your own version, register it with [Dropbox](https://www.dropbox.
 
 ## Good to know
 
-- Atreides is a young personal project, so expect rough edges.
+- Atreides Circle is a young personal project, so expect rough edges.
+- With Atreides installed too, Android may ask which app to open after you log in to a tracker or Dropbox. Pick the one you started from.
 - PDFs show as pages, so text size and fonts only apply to EPUBs and novels.
 - Password-protected PDFs can't be opened.
 
-Found a problem? [Open an issue](https://github.com/CipheredShadow/Atreides/issues) here, not with Mihon. Its team doesn't maintain Atreides.
+Found a problem? [Open an issue](https://github.com/CipheredShadow/atreides-update/issues) here, not with Mihon. Its team doesn't maintain this app.
 
 ## Credits
 
-Atreides stands on other people's open-source work:
+Atreides Circle stands on other people's open-source work:
 
-- [Mihon](https://github.com/mihonapp/mihon) and Tachiyomi, the app Atreides is built from, and [everyone who contributed to it](https://github.com/mihonapp/mihon/graphs/contributors)
+- [Mihon](https://github.com/mihonapp/mihon) and Tachiyomi, the app it is built from, and [everyone who contributed to it](https://github.com/mihonapp/mihon/graphs/contributors)
 - [LNReader](https://github.com/lnreader/lnreader), for the text reader and novel extensions
 - [Tsundoku](https://github.com/tsundoku-otaku/tsundoku), for the NovelList tracker
 - [Open English WordNet](https://github.com/globalwordnet/english-wordnet), for the dictionary
 
-Atreides isn't affiliated with these projects or with any of the services and content providers it can connect to. It hosts no content.
+Atreides Circle isn't affiliated with these projects or with any of the services and content providers it can connect to. It hosts no content.
 
 The books in the screenshots are public-domain classics.
 
