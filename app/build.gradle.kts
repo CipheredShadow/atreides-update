@@ -35,10 +35,10 @@ android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
-        applicationId = "app.folivai"
+        applicationId = "app.atreides.circle"
 
-        versionCode = 40
-        versionName = "0.21.4"
+        versionCode = 41
+        versionName = "0.22.0"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
