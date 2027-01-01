@@ -158,7 +158,7 @@ final class TrackTests: XCTestCase {
         XCTAssertEqual(NovelList.number(of: "00000000-0000-0001-0000-000000000003"), 2)
     }
 
-    func testFinishesATitle() {
+    @MainActor func testFinishesATitle() {
         var track = track
         track.total = 10
         TrackStore.advance(&track, to: 9)
