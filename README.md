@@ -95,6 +95,7 @@ With a free Apple ID the app has to be refreshed every 7 days. What is different
 
 - Mihon and Tachiyomi extensions are Android apps, so an iPhone can't run them. Titles from a backup keep their progress and trackers, and manga can be read from CBZ and ZIP files.
 - New chapters are looked for when you open the app, not while it is closed.
+- There is no home screen widget, upcoming page or pure black theme, and the manga reader has fewer options.
 - The app tells you about a new version, but you install it from the computer.
 
 Its code is in [`ios`](./ios). GitHub builds and tests it, or use `xcodegen` and Xcode on a Mac.
