@@ -130,7 +130,7 @@ struct LibraryDatabase: Sendable {
     func updates(limit: Int = 300) throws -> [ChapterUpdate] {
         let rows = try database.rows("""
         SELECT chapter.* FROM chapter JOIN manga ON manga.id = chapter.manga_id
-        WHERE favorite_at IS NOT NULL AND date_fetch > favorite_at AND source NOT BETWEEN 0 AND \(SourceId.paper)
+        WHERE favorite_at IS NOT NULL AND date_fetch > favorite_at AND source_id NOT BETWEEN 0 AND \(SourceId.paper)
         ORDER BY date_fetch DESC, source_order LIMIT ?
         """, limit)
         let items = Dictionary(try library().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
