@@ -39,6 +39,9 @@ struct DictionaryView: View {
             }
             if entries.isEmpty, !word.isBlank {
                 if suggestions.isEmpty { Text("No meaning found for “\(word)”.") }
+                if let page = word.addingPercentEncoding(withAllowedCharacters: .alphanumerics).flatMap({ URL(string: "https://en.wiktionary.org/wiki/\($0)") }) {
+                    Link("Look it up on Wiktionary", destination: page)
+                }
                 ForEach(suggestions, id: \.self) { suggestion in Button(suggestion) { word = suggestion } }
             }
         }

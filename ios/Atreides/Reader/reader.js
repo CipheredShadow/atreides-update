@@ -132,6 +132,30 @@
   window.turnPage = function (direction) {
     window.scrollBy({ top: direction * window.innerHeight * 0.9, behavior: 'smooth' });
   };
+  var scrolling = 0;
+  var ending = 0;
+  window.autoScroll = function (speed) {
+    cancelAnimationFrame(scrolling);
+    clearTimeout(ending);
+    scrolling = 0;
+    if (!speed) return;
+    var last = 0;
+    var position = root.scrollTop;
+    var step = function (now) {
+      // A finger moved the page
+      if (Math.abs(root.scrollTop - position) > 2) position = root.scrollTop;
+      position += last ? speed * Math.min(now - last, 100) / 1000 : 0;
+      last = now;
+      root.scrollTop = position;
+      if (position >= distance()) {
+        // Leaves time to read what is on screen, which is all of a short chapter
+        ending = setTimeout(Reader.onScrollEnd, 8000);
+        return;
+      }
+      scrolling = requestAnimationFrame(step);
+    };
+    scrolling = requestAnimationFrame(step);
+  };
   window.addEventListener('scroll', function () {
     if (!pending) pending = setTimeout(report, 150);
   }, { passive: true });

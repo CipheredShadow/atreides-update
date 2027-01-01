@@ -21,6 +21,7 @@ struct HomeView: View {
     @EnvironmentObject private var circle: CircleStore
     @EnvironmentObject private var backups: BackupStore
     @AppStorage("keep_screen_on") private var keepsScreenOn = true
+    @State private var isNew = false
     @State private var tab = UserDefaults.standard.string(forKey: "tab").flatMap(HomeTab.init) ?? .today
 
     #if DEBUG
@@ -48,6 +49,7 @@ struct HomeView: View {
             page(.you) { YouView() }
         }
         .tint(Palette.primary)
+        .sheet(isPresented: $isNew) { WelcomeView() }
         .fullScreenCover(item: $library.opened) { opened in
             if opened.item.sourceId == SourceId.paper {
                 PaperReadingView(opened: opened)
@@ -88,12 +90,13 @@ struct HomeView: View {
             Text("Add them only if this file came from your friend. They join your Circle on this phone.")
         }
         .task {
+            isNew = !UserDefaults.standard.bool(forKey: "welcomed") && library.items.isEmpty
             await library.addWaitingFiles()
             #if DEBUG
             // For the screenshots
             let named = library.items.first { $0.title == UserDefaults.standard.string(forKey: "open") }
-            if let item = named, let chapter = library.chapters(of: item).last {
-                if UserDefaults.standard.bool(forKey: "in_circle") { library.openInCircle(chapter, of: item) } else { library.open(item) }
+            if let item = named {
+                if UserDefaults.standard.bool(forKey: "in_circle") { library.openInCircle(item) } else { library.open(item) }
             }
             shown = UserDefaults.standard.string(forKey: "show")
             #endif

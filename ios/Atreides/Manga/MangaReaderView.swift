@@ -121,6 +121,8 @@ struct MangaReaderView: View {
     @StateObject private var model: MangaReaderModel
     @AppStorage("manga_page_number") private var showsPageNumber = true
     @AppStorage("manga_mode") private var usual = MangaMode.rightToLeft
+    @AppStorage("manga_seconds") private var seconds = 8
+    @State private var isTurning = false
     @State private var mode: MangaMode?
     @State private var showsMenu = true
     @State private var sheet: Sheet?
@@ -184,6 +186,10 @@ struct MangaReaderView: View {
             case let .compose(anchor): CircleCommentEditor(title: title, anchor: anchor)
             }
         }
+        .task(id: isTurning ? model.page + 1 : 0) {
+            guard isTurning, (try? await Task.sleep(nanoseconds: UInt64(seconds) * 1_000_000_000)) != nil else { return }
+            if model.page < model.count - 1 { withAnimation { model.page += 1 } } else { isTurning = false }
+        }
         .onAppear(perform: model.startTime)
         .onDisappear(perform: model.countTime)
         .onChange(of: phase) { $0 == .active ? model.startTime() : model.countTime() }
@@ -197,7 +203,10 @@ struct MangaReaderView: View {
         LoadedPage(model: model, index: index) { image in
             MangaPage(
                 image: image, name: "Page \(index + 1)", spots: pinned(on: index).compactMap { $0.anchor?.page }.map { CGPoint(x: $0.x ?? 0, y: $0.y ?? 0) },
-                zooms: zooms, onTap: zooms ? turn : { _ in withAnimation { showsMenu.toggle() } }, onPin: { _ in sheet = .comments(index) },
+                zooms: zooms, onTap: zooms ? turn : { _ in
+                    isTurning = false
+                    withAnimation { showsMenu.toggle() }
+                }, onPin: { _ in sheet = .comments(index) },
                 onHold: opened.isInCircle ? { compose(.init(index: index, x: $0.x, y: $0.y)) } : nil
             )
         }
@@ -205,6 +214,7 @@ struct MangaReaderView: View {
 
     /// The outer parts of the screen turn the page.
     private func turn(_ point: CGPoint) {
+        isTurning = false
         let part = point.x / UIScreen.main.bounds.width
         guard !showsMenu, part < 0.3 || part > 0.7 else { return withAnimation { showsMenu.toggle() } }
         let isForward = (part > 0.7) == (shownMode == .leftToRight)
@@ -244,8 +254,9 @@ struct MangaReaderView: View {
                     }
                 }
                 .coordinateSpace(name: "strip")
-                .onPreferenceChange(ShownPage.self) { if let page = $0, page != model.page { model.page = page } }
+                .onPreferenceChange(ShownPage.self) { if let page = $0, page != model.page, !isTurning { model.page = page } }
                 .onAppear { proxy.scrollTo(model.page, anchor: .top) }
+                .onChange(of: model.page) { page in if isTurning { withAnimation(.easeInOut(duration: 1)) { proxy.scrollTo(page, anchor: .top) } } }
             }
         }
         .ignoresSafeArea()
@@ -257,6 +268,11 @@ struct MangaReaderView: View {
         ToolbarItemGroup(placement: .primaryAction) {
             if opened.isInCircle { Button { sheet = .comments(model.page) } label: { Image(systemName: "text.bubble") }.accessibilityLabel("Comments") }
             Menu {
+                Button(isTurning ? "Stop turning pages" : "Turn pages on their own", systemImage: isTurning ? "pause" : "play") {
+                    isTurning.toggle()
+                    showsMenu = !isTurning
+                }
+                Picker("Seconds for a page", selection: $seconds) { ForEach([3, 5, 8, 12, 20, 30], id: \.self) { Text("\($0) seconds a page") } }.pickerStyle(.menu)
                 Picker("Reading mode", selection: Binding(get: { shownMode }, set: { chosen in
                     mode = chosen
                     library.update(model.item.id) { $0.readerFlags = chosen.applied(to: $0.readerFlags) }

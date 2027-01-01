@@ -4,10 +4,10 @@
 
 # Atreides Circle
 
-**Manga, novels and books in one Android app.**<br>
+**Manga, novels and books in one app.**<br>
 Read them, track them, and share them with a few friends.
 
-Android 8.0 or newer · [Apache-2.0](./LICENSE) · Built on [Mihon](https://github.com/mihonapp/mihon)
+Android 8.0 or newer, iOS 16 or newer · [Apache-2.0](./LICENSE) · Built on [Mihon](https://github.com/mihonapp/mihon)
 
 <img src="./.github/assets/today.png" alt="Today page with the book you are reading, today's minutes and your notebook" width="24%"/>
 <img src="./.github/assets/library.png" alt="Library with separate Manga, Novels and Books tabs" width="24%"/>
@@ -83,7 +83,25 @@ Atreides Circle restores `.tachibk` backups from Atreides and Mihon. Backups don
 
 Download the APK from the [latest release](https://github.com/CipheredShadow/atreides-update/releases/latest) and open it on your phone. It is a test build for 64-bit ARM phones, so Android may warn about an unknown developer.
 
-To build it yourself you need JDK 21 and the Android SDK:
+### iPhone
+
+The iPhone app is a separate app with the same library, readers, trackers, dictionary and Circle. Its newest version is the one named **iPhone** under [releases](https://github.com/CipheredShadow/atreides-update/releases).
+
+1. Download the `.ipa` file on a computer.
+2. Open it with [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io), and sign in there with an Apple ID.
+3. On the iPhone, trust that Apple ID under **Settings > General > VPN & Device Management**, and turn on **Settings > Privacy & Security > Developer Mode** if iOS asks for it.
+
+With a free Apple ID the app has to be refreshed every 7 days. What is different from Android:
+
+- Mihon and Tachiyomi extensions are Android apps, so an iPhone can't run them. Titles from a backup keep their progress and trackers, and manga can be read from CBZ and ZIP files.
+- New chapters are looked for when you open the app, not while it is closed.
+- The app tells you about a new version, but you install it from the computer.
+
+Its code is in [`ios`](./ios). GitHub builds and tests it, or use `xcodegen` and Xcode on a Mac.
+
+### Building the Android app
+
+You need JDK 21 and the Android SDK:
 
 ```sh
 git clone https://github.com/CipheredShadow/atreides-update.git

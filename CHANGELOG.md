@@ -21,6 +21,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Folivai: Add a Today page, a notebook, a yearly reading goal, half-star ratings, and import from Goodreads and StoryGraph
 - Atreides: Update the app from You → About → Check for updates
 - Atreides: Add Circle, a private shelf in the library to recommend titles to friends, see how far they are, and comment on lines and pages without spoilers
+- Atreides: Add an iPhone app with the library, readers, LNReader extensions, trackers, dictionary, backups and Circle
 - Folivai: Add an offline English dictionary that opens over the page you are reading
 - Add experimental high quality reader renderer (Settings → Advanced → Use high quality renderer) with better image scaling, page transition animations, dual page view and display cutout handling ([@wwww-wwww](https://github.com/wwww-wwww)) ([#3388](https://github.com/mihonapp/mihon/pull/3388))
   - Match background and transition page colors to the old reader ([@AntsyLich](https://github.com/AntsyLich)) ([#3765](https://github.com/mihonapp/mihon/pull/3765))

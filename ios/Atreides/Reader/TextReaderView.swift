@@ -16,9 +16,11 @@ struct TextReaderView: View {
     @AppStorage("readerSpacing") private var spacing = 1.6
     @AppStorage("readerMargin") private var margin = 20.0
     @AppStorage("readerBookFont") private var usesBookFont = true
+    @AppStorage("readerJustified") private var isJustified = false
+    @AppStorage("scroll_speed") private var scrollSpeed = 30.0
     @AppStorage("speech_rate") private var rate = 1.0
 
-    private var style: ReaderStyle { .init(theme: theme, size: size, spacing: spacing, margin: margin, usesBookFont: usesBookFont) }
+    private var style: ReaderStyle { .init(theme: theme, size: size, spacing: spacing, margin: margin, usesBookFont: usesBookFont, isJustified: isJustified) }
 
     init(_ opened: OpenChapter, library: LibraryStore, circle: CircleStore, load: @escaping TextReaderModel.Loader) {
         let saved = UserDefaults.standard
@@ -27,7 +29,8 @@ struct TextReaderView: View {
             size: saved.object(forKey: "readerSize") as? Double ?? 19,
             spacing: saved.object(forKey: "readerSpacing") as? Double ?? 1.6,
             margin: saved.object(forKey: "readerMargin") as? Double ?? 20,
-            usesBookFont: saved.object(forKey: "readerBookFont") as? Bool ?? true
+            usesBookFont: saved.object(forKey: "readerBookFont") as? Bool ?? true,
+            isJustified: saved.bool(forKey: "readerJustified")
         )
         _model = StateObject(wrappedValue: TextReaderModel(opened, library: library, circle: circle, style: style, load: load))
     }
@@ -38,6 +41,7 @@ struct TextReaderView: View {
                 .ignoresSafeArea(edges: .bottom)
                 .background(Color(UIColor(rgb: theme.colors.background)).ignoresSafeArea())
                 .overlay { status }
+                .overlay(alignment: .bottom) { if model.wayBack != nil { wayBack } }
                 .navigationTitle(model.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { buttons }
@@ -79,6 +83,17 @@ struct TextReaderView: View {
         .onChange(of: phase) { phase in phase == .active ? model.startTime() : model.countTime() }
     }
 
+    private var wayBack: some View {
+        HStack(spacing: 16) {
+            Button("Back to \(model.wayBackPercent)%", action: model.goBack).fontWeight(.semibold)
+            Button("Stay here", action: model.stayHere)
+        }
+        .padding(.horizontal, 20)
+        .frame(minHeight: 44)
+        .background(.regularMaterial, in: Capsule())
+        .padding(.bottom, 12)
+    }
+
     @ViewBuilder
     private var status: some View {
         if let problem = model.problem {
@@ -101,6 +116,8 @@ struct TextReaderView: View {
             if model.isInCircle { Button { sheet = .comments } label: { Image(systemName: "text.bubble") }.accessibilityLabel("Comments") }
             Button(action: model.toggleSpeaking) { Image(systemName: model.isSpeaking ? "stop.circle" : "speaker.wave.2") }
                 .accessibilityLabel(model.isSpeaking ? "Stop reading aloud" : "Read aloud")
+            Button(action: model.toggleScrolling) { Image(systemName: model.isScrolling ? "pause" : "arrow.down.to.line") }
+                .accessibilityLabel(model.isScrolling ? "Stop auto scroll" : "Start auto scroll")
             Button { sheet = .settings } label: { Image(systemName: "textformat.size") }.accessibilityLabel("Text settings")
         }
         ToolbarItemGroup(placement: .bottomBar) {
@@ -153,7 +170,7 @@ struct TextReaderView: View {
             ScrollViewReader { proxy in
                 List(entries, id: \.section) { entry in
                     Button {
-                        model.show(.init(section: entry.section, fraction: 0))
+                        model.jump(to: .init(section: entry.section, fraction: 0))
                         sheet = nil
                     } label: {
                         Text(entry.name).fontWeight(entry.section == current ? .semibold : .regular)
@@ -187,7 +204,9 @@ struct TextReaderView: View {
             Stepper("Line spacing: \(spacing.formatted())", value: $spacing, in: 1...2.4, step: 0.1)
             Stepper("Margins: \(Int(margin))", value: $margin, in: 4...60, step: 4)
             SpeechRatePicker(rate: $rate)
+            Stepper("Auto scroll speed: \(Int(scrollSpeed / 10))", value: $scrollSpeed, in: 10...120, step: 10)
             Toggle("Book font", isOn: $usesBookFont)
+            Toggle("Justified text", isOn: $isJustified)
         }
     }
 }

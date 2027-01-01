@@ -9,11 +9,12 @@ python3 ci/sample_books.py "$(xcrun simctl get_app_container "$DEVICE" $APP data
 shot() {
   NAME=$1
   shift
-  xcrun simctl launch --terminate-running-process "$DEVICE" $APP "$@"
+  xcrun simctl launch --terminate-running-process "$DEVICE" $APP -welcomed YES "$@"
   sleep 5
   xcrun simctl io "$DEVICE" screenshot "shots/$NAME.png"
 }
 xcrun simctl ui "$DEVICE" appearance light
+xcrun simctl launch "$DEVICE" $APP; sleep 5; xcrun simctl io "$DEVICE" screenshot shots/welcome.png
 shot first -tab library
 shot epub -open "Treasure Island"
 shot pdf -open "A sample PDF"

@@ -14,6 +14,7 @@ struct AtreidesApp: App {
     @StateObject private var lock = AppLock()
     @Environment(\.scenePhase) private var phase
     @AppStorage("hide_in_switcher") private var hides = false
+    @AppStorage("accent") private var accent = Accent.leaf
     @AppStorage("appearance") private var appearance = Appearance.system
 
     init() {
@@ -40,6 +41,8 @@ struct AtreidesApp: App {
     var body: some Scene {
         WindowGroup {
             HomeView()
+                // Colors are only read when a screen is made
+                .id(accent)
                 .environmentObject(library)
                 .environmentObject(novels)
                 .environmentObject(downloads)

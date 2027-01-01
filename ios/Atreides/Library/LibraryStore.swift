@@ -9,6 +9,8 @@ struct OpenChapter: Identifiable, Equatable {
     var isInCircle = false
     /// The conversation to open it at.
     var thread: String?
+    /// A highlight to open it at.
+    var highlight: Highlight?
     var id: Int64 { chapter.id }
 }
 
@@ -163,6 +165,13 @@ final class LibraryStore: ObservableObject {
         // Looking at the timer of a paper book isn't reading yet
         if item.sourceId != SourceId.paper { addReadingStart(chapter) }
         opened = OpenChapter(item: self.item(item.id) ?? item, chapter: chapter)
+    }
+
+    func open(_ highlight: Highlight) {
+        guard let item = item(highlight.itemId), let chapter = chapters(of: item).first(where: { $0.id == highlight.chapterId }) else { return }
+        guard canOpen(chapter, of: item) else { return }
+        addReadingStart(chapter)
+        opened = OpenChapter(item: self.item(item.id) ?? item, chapter: chapter, highlight: highlight)
     }
 
     /// - Parameter chapter: the one to open, or nil to go on where the title was left.

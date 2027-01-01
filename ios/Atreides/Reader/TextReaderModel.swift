@@ -25,13 +25,14 @@ struct ReaderStyle: Equatable {
     var spacing: Double
     var margin: Double
     var usesBookFont: Bool
+    var isJustified = false
 
     var css: String {
         func hex(_ color: UInt32) -> String { String(format: "#%06x", color) }
         return [
             "--reader-background: \(hex(theme.colors.background))", "--reader-text: \(hex(theme.colors.text))",
             "--reader-accent: \(hex(theme.colors.accent))", "--reader-font-size: \(Int(size))px",
-            "--reader-line-height: \(spacing)", "--reader-margin: \(Int(margin))px", "--reader-align: start",
+            "--reader-line-height: \(spacing)", "--reader-margin: \(Int(margin))px", "--reader-align: \(isJustified ? "justify" : "start")",
             "--reader-font: \(usesBookFont ? "Literata, serif" : "-apple-system, sans-serif")",
         ].joined(separator: "; ")
     }
@@ -48,6 +49,9 @@ final class TextReaderModel: NSObject, ObservableObject {
     @Published private(set) var problem: String?
     @Published private(set) var isLoading = true
     @Published private(set) var isSpeaking = false
+    @Published private(set) var isScrolling = false
+    /// Where the reader was before going somewhere else in the same text.
+    @Published private(set) var wayBack: TextProgress.Place?
     @Published private var minutes = 0.0
     @Published var showsMenu = true
     @Published var definition: String?
@@ -63,6 +67,7 @@ final class TextReaderModel: NSObject, ObservableObject {
     /// The Circle, for a reader that was opened through it.
     private let circle: CircleStore?
     private var goal: String?
+    private var highlight: Highlight?
     private let library: LibraryStore
     private let load: Loader
     private let files = BookFiles()
@@ -81,6 +86,7 @@ final class TextReaderModel: NSObject, ObservableObject {
         self.library = library
         self.circle = opened.isInCircle ? circle : nil
         goal = opened.thread
+        highlight = opened.highlight
         self.style = style
         self.load = load
         let configuration = WKWebViewConfiguration()
@@ -90,7 +96,7 @@ final class TextReaderModel: NSObject, ObservableObject {
           function send(name, value) { webkit.messageHandlers.reader.postMessage({ name: name, value: value === undefined ? null : value }); }
           return {
             onProgress: function (value) { send('progress', value); }, onReady: function () { send('ready'); },
-            onTap: function () { send('tap'); }, onNext: function () { send('next'); },
+            onTap: function () { send('tap'); }, onNext: function () { send('next'); }, onScrollEnd: function () { send('scrollEnd'); },
             onHighlight: function (id) { send('highlight', id); }, highlights: function () { return window.shownHighlights || '[]'; }
           };
         })();
@@ -128,6 +134,7 @@ final class TextReaderModel: NSObject, ObservableObject {
     func open(_ chapter: Chapter, atEnd: Bool = false) {
         loading?.cancel()
         self.chapter = chapter
+        wayBack = nil
         problem = nil
         isLoading = true
         content = nil
@@ -148,6 +155,10 @@ final class TextReaderModel: NSObject, ObservableObject {
                     goal = nil
                     return show(progress.place(at: anchor.progress))
                 }
+                if let highlight, let section = highlight.section, sections.indices.contains(section) {
+                    self.highlight = nil
+                    return show(.init(section: section, fraction: 0), anchor: "highlight-\(highlight.id)")
+                }
                 show(atEnd ? .init(section: sections.count - 1, fraction: 0) : progress.place(at: isReread ? 0 : chapter.lastPlace))
             } catch {
                 guard !Task.isCancelled else { return }
@@ -159,7 +170,34 @@ final class TextReaderModel: NSObject, ObservableObject {
 
     func retry() { open(chapter) }
 
-    func show(_ match: TextMatch) { show(.init(section: match.section, fraction: 0), found: match) }
+    func show(_ match: TextMatch) { jump(to: .init(section: match.section, fraction: 0), found: match) }
+
+    /// Goes to another place, from which the reader can return.
+    func jump(to other: TextProgress.Place, anchor: String? = nil, found: TextMatch? = nil) {
+        wayBack = wayBack ?? place
+        show(other, anchor: anchor, found: found)
+    }
+
+    func goBack() {
+        if let wayBack { show(wayBack) }
+        wayBack = nil
+    }
+
+    func stayHere() { wayBack = nil }
+    var wayBackPercent: Int { wayBack.map { progress.progress(at: $0) * 100 / TextProgress.maximum } ?? 0 }
+
+    // MARK: Auto scroll
+
+    func toggleScrolling() {
+        isScrolling.toggle()
+        if isScrolling { showsMenu = false }
+        keepScrolling()
+    }
+
+    private func keepScrolling() {
+        let speed = UserDefaults.standard.object(forKey: "scroll_speed") as? Double ?? 30
+        run("window.autoScroll && autoScroll(\(isScrolling ? speed : 0))")
+    }
 
     /// Every place with the words, or the first 200 of them.
     func search(_ query: String) async -> [TextMatch] {
@@ -344,7 +382,12 @@ final class TextReaderModel: NSObject, ObservableObject {
         case "ready":
             paintHighlights()
             if isSpeaking { speakPage() }
-        case "tap": showsMenu.toggle()
+            if isScrolling { keepScrolling() }
+        case "scrollEnd":
+            if hasNext { moveForward() } else { isScrolling = false }
+        case "tap":
+            if isScrolling { toggleScrolling() }
+            showsMenu.toggle()
         case "next": moveForward()
         case "highlight":
             if let id = value as? String, id.hasPrefix("c-") {
@@ -361,7 +404,7 @@ extension TextReaderModel: WKNavigationDelegate {
     func webView(_: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard action.navigationType == .linkActivated, let url = action.request.url else { return .allow }
         if let path = ReaderPage.path(of: url), let section = content?.sections.firstIndex(where: { $0.path == path }) {
-            show(.init(section: section, fraction: 0), anchor: url.fragment?.removingPercentEncoding)
+            jump(to: .init(section: section, fraction: 0), anchor: url.fragment?.removingPercentEncoding)
         } else if ["http", "https"].contains(url.scheme) {
             _ = await UIApplication.shared.open(url)
         }

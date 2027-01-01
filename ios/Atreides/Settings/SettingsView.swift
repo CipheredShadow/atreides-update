@@ -29,10 +29,12 @@ extension View {
 
 private struct AppearanceSettings: View {
     @AppStorage("appearance") private var appearance = Appearance.system
+    @AppStorage("accent") private var accent = Accent.leaf
 
     var body: some View {
         Form {
             Picker("Theme", selection: $appearance) { ForEach(Appearance.allCases, id: \.self) { Text($0.rawValue.capitalized) } }.pickerStyle(.inline)
+            Picker("Color", selection: $accent) { ForEach(Accent.allCases, id: \.self) { Text($0.rawValue.capitalized) } }.pickerStyle(.inline)
         }
         .settingsLook("Appearance")
     }
