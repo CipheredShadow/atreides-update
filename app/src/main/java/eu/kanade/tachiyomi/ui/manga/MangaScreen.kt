@@ -60,6 +60,7 @@ import mihon.core.navigation.MangaNotesRoute
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.MigrationConfigRoute
 import mihon.core.navigation.Navigator
+import mihon.core.navigation.ShareToCircleRoute
 import mihon.core.navigation.TrackInfoDialogRoute
 import mihon.core.navigation.WebViewRoute
 import mihon.feature.migration.dialog.MigrateMangaDialog
@@ -172,6 +173,7 @@ fun MangaScreen(
             navigator.push(MigrationConfigRoute(successState.manga.id))
         }.takeIf { successState.manga.favorite },
         onEditNotesClicked = { navigator.push(MangaNotesRoute(mangaId = successState.manga.id)) },
+        onShareToCircleClicked = { navigator.push(ShareToCircleRoute(successState.manga.id)) },
         onRate = viewModel::rate,
         onChangeTypeClicked = viewModel::showContentTypeDialog,
         onMultiBookmarkClicked = viewModel::bookmarkChapters,

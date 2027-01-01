@@ -37,6 +37,7 @@ fun MangaToolbar(
     onClickRefresh: () -> Unit,
     onClickMigrate: (() -> Unit)?,
     onClickEditNotes: () -> Unit,
+    onClickShareToCircle: () -> Unit,
     onClickChangeType: () -> Unit,
 
     // For action mode
@@ -145,6 +146,12 @@ fun MangaToolbar(
                         AppBar.OverflowAction(
                             title = stringResource(MR.strings.action_notes),
                             onClick = onClickEditNotes,
+                        ),
+                    )
+                    add(
+                        AppBar.OverflowAction(
+                            title = stringResource(MR.strings.circle_share),
+                            onClick = onClickShareToCircle,
                         ),
                     )
                     add(

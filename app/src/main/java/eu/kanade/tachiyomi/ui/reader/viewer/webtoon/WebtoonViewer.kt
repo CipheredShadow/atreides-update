@@ -15,12 +15,14 @@ import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.WebtoonLayoutManager
+import eu.kanade.tachiyomi.ui.circle.PagePins
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import eu.kanade.tachiyomi.ui.reader.setting.GeneralSettings
 import eu.kanade.tachiyomi.ui.reader.viewer.LocalPageColorFilter
+import eu.kanade.tachiyomi.ui.reader.viewer.LocalPagePins
 import eu.kanade.tachiyomi.ui.reader.viewer.LongStripSettings
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
@@ -120,7 +122,13 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
                 }
             },
         )
-        recycler.tapListener = { event ->
+        recycler.tapListener = tap@{ event ->
+            val touched = recycler.findChildViewUnder(event.x, event.y) as? ReaderPageImageView
+            val pinned = touched?.takeIf { it.hasPinAt(event.x - it.left, event.y - it.top) }?.page
+            if (pinned != null) {
+                activity.onPinTap(pinned)
+                return@tap
+            }
             val viewPosition = IntArray(2)
             recycler.getLocationOnScreen(viewPosition)
             val viewPositionRelativeToWindow = IntArray(2)
@@ -138,7 +146,8 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
                     val position = recycler.getChildAdapterPosition(child)
                     val item = adapter.items.getOrNull(position)
                     if (item is ReaderPage) {
-                        activity.onPageLongTap(item)
+                        val point = (child as? ReaderPageImageView)?.pointAt(event.x - child.left, event.y - child.top)
+                        activity.onPageLongTap(item, point)
                         return@f true
                     }
                 }
@@ -185,13 +194,21 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
         pageViews += view
     }
 
+    var pagePins = PagePins()
+        private set
+
     @Composable
     override fun Content(modifier: Modifier) {
         val filter = LocalPageColorFilter.current
         val pageFilter = remember(filter) { filter?.asAndroidColorFilter() }
+        val newPins = LocalPagePins.current
         SideEffect {
             pageColorFilter = pageFilter
-            pageViews.forEach { it.pageColorFilter = pageFilter }
+            pagePins = newPins
+            pageViews.forEach {
+                it.pageColorFilter = pageFilter
+                it.pins = newPins
+            }
         }
         AndroidView(
             factory = { frame },

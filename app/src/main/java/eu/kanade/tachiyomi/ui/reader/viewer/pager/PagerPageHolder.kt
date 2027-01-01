@@ -28,14 +28,13 @@ import tachiyomi.core.common.util.system.logcat
 class PagerPageHolder(
     readerThemedContext: Context,
     val viewer: PagerViewer,
-    val page: ReaderPage,
+    page: ReaderPage,
 ) : ReaderPageImageView(readerThemedContext), ViewPagerAdapter.PositionableView {
 
     /**
      * Item that identifies this view. Needed by the adapter to not recreate views.
      */
-    override val item
-        get() = page
+    override val item: ReaderPage = page
 
     /**
      * Loading progress bar to indicate the current progress.
@@ -55,6 +54,9 @@ class PagerPageHolder(
     private var loadJob: Job? = null
 
     init {
+        this.page = page
+        pins = viewer.pagePins
+        showsWholePage = !viewer.simplePaged.changesPages
         pageColorFilter = viewer.pageColorFilter
         loadJob = scope.launch { loadPageAndProcessStatus() }
     }
@@ -84,6 +86,7 @@ class PagerPageHolder(
      * the Job is cancelled.
      */
     private suspend fun loadPageAndProcessStatus() {
+        val page = item
         val loader = page.chapter.pageLoader ?: return
 
         supervisorScope {
@@ -140,7 +143,7 @@ class PagerPageHolder(
     private suspend fun setImage() {
         progressIndicator?.setProgress(0)
 
-        val streamFn = page.stream ?: return
+        val streamFn = item.stream ?: return
 
         try {
             val buffer = withContext(Dispatchers.IO) { streamFn().use { Buffer().readFrom(it) } }
@@ -217,7 +220,7 @@ class PagerPageHolder(
             errorLayout = it
         }
         errorLayout.bind(
-            page = page,
+            page = item,
             error = error,
             sourceId = viewer.activity.viewModel.manga?.source,
             onButtonPressChange = { pressed -> viewer.pager.setGestureDetectorEnabled(!pressed) },

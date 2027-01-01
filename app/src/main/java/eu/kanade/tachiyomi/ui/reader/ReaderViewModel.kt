@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader
 
 import android.content.Context
+import android.graphics.PointF
 import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
@@ -36,6 +37,7 @@ import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.book.isPdf
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.circle.CircleReader
 import eu.kanade.tachiyomi.ui.reader.loader.ChapterLoader
 import eu.kanade.tachiyomi.ui.reader.loader.DownloadPageLoader
 import eu.kanade.tachiyomi.ui.reader.loader.HttpPageLoader
@@ -696,6 +698,10 @@ class ReaderViewModel(
         } else {
             pageIndex
         }
+        // Opened at what a friend wrote, which mustn't lose the place the chapter was left at
+        val isBehind = readerChapter.chapter.read || progress < readerChapter.chapter.lastPageRead
+        if (savedState.contains(CircleReader.COMMENT) && isBehind) return
+
         readerChapter.update { it.copy(lastPageRead = progress, read = read) }
         pendingProgressSave?.cancel()
 
@@ -978,8 +984,8 @@ class ReaderViewModel(
         mutableState.update { it.copy(dialog = Dialog.OrientationModeSelect) }
     }
 
-    fun openPageDialog(page: ReaderPage) {
-        mutableState.update { it.copy(dialog = Dialog.PageActions(page)) }
+    fun openPageDialog(page: ReaderPage, point: PointF?) {
+        mutableState.update { it.copy(dialog = Dialog.PageActions(page, point)) }
     }
 
     fun openSettingsDialog() {
@@ -1173,7 +1179,9 @@ class ReaderViewModel(
         data object ReadingModeSelect : Dialog
         data object OrientationModeSelect : Dialog
         data object Dictionary : Dialog
-        data class PageActions(val page: ReaderPage) : Dialog
+
+        /** @param point what was touched, as a fraction of the page's picture, where that is known. */
+        data class PageActions(val page: ReaderPage, val point: PointF? = null) : Dialog
     }
 
     sealed interface Event {

@@ -42,10 +42,14 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import eu.kanade.presentation.circle.CircleReaderButton
+import eu.kanade.presentation.circle.CircleReaderSheets
 import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.dictionary.DictionarySheet
 import eu.kanade.presentation.notebook.HighlightSheet
+import eu.kanade.tachiyomi.ui.circle.CircleReaderViewModel
 import eu.kanade.tachiyomi.ui.textreader.TextContents
 import eu.kanade.tachiyomi.ui.textreader.TextReaderPreferences
 import eu.kanade.tachiyomi.ui.textreader.TextReaderViewModel
@@ -61,6 +65,8 @@ import mihon.icons.materialsymbols.rounded.SkipNext
 import mihon.icons.materialsymbols.rounded.SkipPrevious
 import mihon.icons.materialsymbols.rounded.Stop
 import mihon.icons.materialsymbols.rounded.VolumeUp
+import tachiyomi.domain.circle.model.CircleAnchor
+import tachiyomi.domain.circle.model.CircleThread
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.SettingsChipRow
 import tachiyomi.presentation.core.components.SliderItem
@@ -77,10 +83,12 @@ fun TextReaderScreen(
     style: TextReaderPreferences.Style,
     keepScreenOn: Boolean,
     viewModel: TextReaderViewModel,
+    circleViewModel: CircleReaderViewModel,
     onOpenExternalLink: (String) -> Unit,
     onOpenInWebView: (() -> Unit)?,
     onNavigateUp: () -> Unit,
 ) {
+    val circle by circleViewModel.state.collectAsStateWithLifecycle()
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -113,6 +121,7 @@ fun TextReaderScreen(
                         TextReaderWebView(
                             context = context,
                             viewModel = viewModel,
+                            circle = circleActions(viewModel, circleViewModel).takeIf { circle.isOn },
                             onOpenExternalLink = onOpenExternalLink,
                             // A page that can't even be shown would only end the next process too
                             onRendererGone = { wasShown -> if (wasShown) webViewId++ else onNavigateUp() },
@@ -123,13 +132,32 @@ fun TextReaderScreen(
                         .displayCutoutPadding(),
                     onRelease = TextReaderWebView::destroy,
                     update = {
-                        it.show(page, style, state.shownHighlights, nextLabel)
+                        it.show(
+                            page = page,
+                            newStyle = style,
+                            newHighlights = state.shownHighlights,
+                            newComments = circle.commentsIn(viewModel.openChapterId, state.section),
+                            nextLabel = nextLabel,
+                        )
                         it.setReadingAloud(state.isReadingAloud)
                     },
                 )
             }
         }
         if (state.isLoading) LoadingScreen()
+
+        if (circle.isOn && page != null && !state.menuVisible) {
+            val place = CircleReaderViewModel.Sheet.Place(viewModel.openChapterId)
+            CircleReaderButton(
+                state = circle,
+                place = place,
+                onClick = { circleViewModel.show(place) },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(MaterialTheme.padding.medium),
+            )
+        }
 
         // Without a page there is nothing to tap to bring the bars back
         val showBars = state.menuVisible || error != null
@@ -197,6 +225,8 @@ fun TextReaderScreen(
         null -> Unit
     }
 
+    CircleReaderSheets(circle, circleViewModel)
+
     state.definedText?.let { DictionarySheet(word = it, onDismissRequest = { viewModel.define(null) }) }
 
     state.openHighlight?.let { highlight ->
@@ -214,6 +244,22 @@ fun TextReaderScreen(
         )
     }
 }
+
+private fun CircleReaderViewModel.State.commentsIn(chapterId: Long, section: Int): List<CircleThread> =
+    threadsAt(CircleReaderViewModel.Sheet.Place(chapterId))
+        .filter { !it.isResolved && it.comment.value.anchor?.text?.section == section }
+
+private fun circleActions(viewModel: TextReaderViewModel, circleViewModel: CircleReaderViewModel) =
+    object : TextReaderWebView.CircleActions {
+        override fun onComment(start: Int, end: Int, quote: String, fraction: Float) {
+            val (chapterId, progress) = viewModel.placeOf(fraction) ?: return
+            val spot = CircleAnchor.TextSpot(viewModel.state.value.section, start, end, quote)
+            circleViewModel.compose(chapterId, progress, text = spot)
+        }
+
+        override fun onOpen(threadId: String) =
+            circleViewModel.show(CircleReaderViewModel.Sheet.Single(threadId))
+    }
 
 /** Offers the place that was left through the contents, a link or a search. */
 @Composable

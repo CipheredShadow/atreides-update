@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import eu.kanade.presentation.textreader.TextReaderScreen
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
+import eu.kanade.tachiyomi.ui.circle.CircleReaderViewModel
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.view.setComposeContent
@@ -31,6 +32,8 @@ class TextReaderActivity : BaseActivity() {
     private val graph: AppGraph by lazy { metroGraph() }
 
     private val viewModel by viewModels<TextReaderViewModel> { graph.viewModelFactory }
+
+    private val circleViewModel by viewModels<CircleReaderViewModel> { graph.viewModelFactory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         registerSecureActivity(this)
@@ -62,6 +65,7 @@ class TextReaderActivity : BaseActivity() {
                 style = style,
                 keepScreenOn = keepScreenOn || state.isReadingAloud,
                 viewModel = viewModel,
+                circleViewModel = circleViewModel,
                 onOpenExternalLink = { openInBrowser(it) },
                 onOpenInWebView = ::openInWebView.takeIf { viewModel.isOnline },
                 onNavigateUp = ::finish,

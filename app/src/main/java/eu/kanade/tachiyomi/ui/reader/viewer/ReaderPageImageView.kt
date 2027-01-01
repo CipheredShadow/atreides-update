@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.reader.viewer
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PointF
@@ -20,6 +22,7 @@ import androidx.annotation.AttrRes
 import androidx.annotation.CallSuper
 import androidx.annotation.StyleRes
 import androidx.appcompat.widget.AppCompatImageView
+import androidx.core.content.ContextCompat
 import androidx.core.os.postDelayed
 import androidx.core.view.isVisible
 import coil3.asDrawable
@@ -37,13 +40,19 @@ import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView.EASE_IN_OUT
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView.EASE_OUT_QUAD
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView.SCALE_TYPE_CENTER_INSIDE
 import com.github.chrisbanes.photoview.PhotoView
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.coil.ImageDecoder
 import eu.kanade.tachiyomi.data.coil.cropBorders
 import eu.kanade.tachiyomi.data.coil.webtoonStrips
+import eu.kanade.tachiyomi.ui.circle.PagePins
+import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonStripImageView
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
+import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.view.isVisibleOnScreen
 import okio.BufferedSource
+import tachiyomi.domain.circle.model.CircleAnchor
+import kotlin.math.hypot
 
 /**
  * A wrapper view for showing page image.
@@ -87,6 +96,71 @@ open class ReaderPageImageView @JvmOverloads constructor(
         }
     }
 
+    /** The page whose picture is shown, and what is pinned to it. */
+    var page: ReaderPage? = null
+    var pins: PagePins = PagePins()
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    /** Whether the picture is all of the page, turned as it is, so that a point on it is the same for everyone. */
+    var showsWholePage = true
+
+    private val pinPaint by lazy {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.circle_pin) }
+    }
+    private val pinEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = PIN_EDGE.dpToPx.toFloat()
+    }
+
+    private val canHavePins: Boolean
+        get() = showsWholePage && config?.cropBorders == false && pageView?.isVisible == true
+
+    /** The point of the picture at [x], [y] of this view, as a fraction of its size. */
+    fun pointAt(x: Float, y: Float): PointF? {
+        if (!canHavePins) return null
+        val point = when (val view = pageView) {
+            is SubsamplingScaleImageView -> {
+                if (!view.isReady) return null
+                view.viewToSourceCoord(x, y)?.let { PointF(it.x / view.sWidth, it.y / view.sHeight) }
+            }
+            is PhotoView -> view.displayRect?.let { PointF((x - it.left) / it.width(), (y - it.top) / it.height()) }
+            else -> view?.takeIf { it.width > 0 && it.height > 0 }?.let { PointF(x / it.width, y / it.height) }
+        }
+        return point?.takeIf { it.x in 0f..1f && it.y in 0f..1f }
+    }
+
+    private fun placeOf(spot: CircleAnchor.PageSpot): PointF? {
+        val x = spot.x ?: return null
+        val y = spot.y ?: return null
+        return when (val view = pageView) {
+            is SubsamplingScaleImageView ->
+                if (view.isReady) view.sourceToViewCoord(x * view.sWidth, y * view.sHeight) else null
+            is PhotoView -> view.displayRect?.let { PointF(it.left + x * it.width(), it.top + y * it.height()) }
+            else -> view?.let { PointF(x * it.width, y * it.height) }
+        }
+    }
+
+    private fun pinPlaces(): List<PointF> {
+        val shown = page?.takeIf { canHavePins } ?: return emptyList()
+        return pins.on(shown.chapter.chapter.id, shown.index).mapNotNull(::placeOf)
+    }
+
+    fun hasPinAt(x: Float, y: Float): Boolean =
+        pinPlaces().any { hypot(it.x - x, it.y - y) <= PIN_TOUCH.dpToPx }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        pinPlaces().forEach {
+            canvas.drawCircle(it.x, it.y, PIN_RADIUS.dpToPx.toFloat(), pinPaint)
+            canvas.drawCircle(it.x, it.y, PIN_RADIUS.dpToPx.toFloat(), pinEdgePaint)
+        }
+    }
+
     private var stripRequest: Disposable? = null
 
     private var config: Config? = null
@@ -103,6 +177,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
     @CallSuper
     open fun onImageLoaded() {
+        invalidate()
         onImageLoaded?.invoke()
         background = pageBackground
     }
@@ -299,11 +374,12 @@ open class ReaderPageImageView @JvmOverloads constructor(
             setOnStateChangedListener(
                 object : SubsamplingScaleImageView.OnStateChangedListener {
                     override fun onScaleChanged(newScale: Float, origin: Int) {
+                        this@ReaderPageImageView.invalidate()
                         this@ReaderPageImageView.onScaleChanged(newScale)
                     }
 
                     override fun onCenterChanged(newCenter: PointF?, origin: Int) {
-                        // Not used
+                        this@ReaderPageImageView.invalidate()
                     }
                 },
             )
@@ -441,6 +517,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
                         }
                     },
                 )
+                setOnMatrixChangeListener { this@ReaderPageImageView.invalidate() }
                 setOnScaleChangeListener { _, _, _ ->
                     this@ReaderPageImageView.onScaleChanged(scale)
                 }
@@ -505,3 +582,8 @@ open class ReaderPageImageView @JvmOverloads constructor(
 }
 
 private const val MAX_ZOOM_SCALE = 5F
+
+/** In dp. */
+private const val PIN_RADIUS = 9
+private const val PIN_EDGE = 2
+private const val PIN_TOUCH = 24

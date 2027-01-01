@@ -36,6 +36,8 @@ import eu.kanade.tachiyomi.ui.browse.source.SourcesFilterScreen
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
+import eu.kanade.tachiyomi.ui.circle.CircleTitleScreen
+import eu.kanade.tachiyomi.ui.circle.ShareToCircleScreen
 import eu.kanade.tachiyomi.ui.deeplink.DeepLinkScreen
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryScreen
 import eu.kanade.tachiyomi.ui.download.DownloadQueueScreen
@@ -65,6 +67,13 @@ fun EntryProviderScope<NavKey>.appEntries() {
         LocalAssistContentManager.current.Provide(route) {
             WebViewScreen(route, onNavigateUp = navigator::pop)
         }
+    }
+
+    entry<CircleTitleRoute> { route ->
+        CircleTitleScreen(route.key)
+    }
+    entry<ShareToCircleRoute> { route ->
+        ShareToCircleScreen(route.mangaId)
     }
 
     entry<MangaNotesRoute> { route ->

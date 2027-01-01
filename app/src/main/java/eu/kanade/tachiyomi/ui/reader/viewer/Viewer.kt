@@ -14,6 +14,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.requireView
 import androidx.compose.ui.unit.IntSize
+import eu.kanade.tachiyomi.ui.circle.PagePins
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import kotlin.math.pow
@@ -75,6 +76,9 @@ interface Viewer {
  * theirs. Null when both are off.
  */
 val LocalPageColorFilter = compositionLocalOf<ColorFilter?> { null }
+
+/** Where friends wrote something on the pages, which is nowhere unless the reader was opened through the Circle. */
+val LocalPagePins = compositionLocalOf { PagePins() }
 
 /**
  * Zooms with Ctrl and the mouse wheel, and otherwise scrolls with it, or turns pages in a viewer that doesn't scroll.

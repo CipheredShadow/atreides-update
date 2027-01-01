@@ -22,6 +22,7 @@ import eu.kanade.tachiyomi.source.book.isPdf
 import eu.kanade.tachiyomi.source.book.openFile
 import eu.kanade.tachiyomi.source.novel.NovelChapterLoader
 import eu.kanade.tachiyomi.source.novel.TextSource
+import eu.kanade.tachiyomi.ui.circle.CircleReader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +52,7 @@ import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.chapter.service.getChapterSort
+import tachiyomi.domain.circle.interactor.GetCircle
 import tachiyomi.domain.highlight.interactor.DeleteHighlight
 import tachiyomi.domain.highlight.interactor.GetHighlights
 import tachiyomi.domain.highlight.interactor.SaveHighlight
@@ -88,6 +90,7 @@ class TextReaderViewModel(
     private val saveHighlight: SaveHighlight,
     private val deleteHighlight: DeleteHighlight,
     private val novelChapterLoader: NovelChapterLoader,
+    private val getCircle: GetCircle,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -136,6 +139,11 @@ class TextReaderViewModel(
 
     /** Opened from the notebook, which mustn't lose the place the book was left at. */
     private val highlightToOpen: Long? = savedState["highlight"]
+
+    /** Opened from the Circle, which mustn't lose that place either. */
+    private val commentToOpen: String? = savedState[CircleReader.COMMENT]
+
+    private var wasCommentOpened = false
 
     private var chapters: List<Chapter> = emptyList()
     private var manga: Manga? = null
@@ -231,6 +239,23 @@ class TextReaderViewModel(
             ?.let { target -> highlights.first().find { it.id == target }?.range }
         if (opensAt != null) {
             showPlace(TextProgress.Place(opensAt.section, 0f), anchor = "highlight-$highlightToOpen")
+            return
+        }
+        val comment = commentToOpen?.takeIf { progress == null }
+            ?.let { target -> getCircle.await()?.threads?.find { it.id == target }?.comment?.value?.anchor }
+        // The chapters after the one it is in open as usual
+        if (comment != null && !wasCommentOpened) {
+            wasCommentOpened = true
+            val spot = comment.text?.takeIf { it.section in opened.sections.indices }
+            val near = opened.progress.placeAt(comment.progress)
+            val target = if (spot == null ||
+                spot.section == near.section
+            ) {
+                near
+            } else {
+                TextProgress.Place(spot.section, 0f)
+            }
+            showPlace(target, anchor = spot?.let { "highlight-$COMMENT_MARK$commentToOpen" })
             return
         }
         val start = progress ?: chapter.lastPageRead.takeIf { !chapter.read } ?: 0
@@ -407,7 +432,8 @@ class TextReaderViewModel(
         val index = chapters.indexOfFirst { it.id == chapterId }
         val chapter = chapters.getOrNull(index) ?: return
         if (chapter.lastPageRead == progress) return
-        if (highlightToOpen != null && (chapter.read || progress < chapter.lastPageRead)) return
+        val isLookingBack = highlightToOpen != null || commentToOpen != null
+        if (isLookingBack && (chapter.read || progress < chapter.lastPageRead)) return
         val finished = progress >= TEXT_PROGRESS_MAX
         val updated = chapter.copy(lastPageRead = progress, read = chapter.read || finished)
         chapters = chapters.toMutableList().also { it[index] = updated }
@@ -511,6 +537,15 @@ class TextReaderViewModel(
         }
     }
 
+    /** The chapter and how far into it [fraction] of the section on screen is, for a comment on it. */
+    fun placeOf(fraction: Float): Pair<Long, Int>? {
+        val currentBook = book ?: return null
+        val spot = TextProgress.Place(state.value.section, fraction)
+        return chapterId to currentBook.progress.progressAt(spot)
+    }
+
+    val openChapterId: Long get() = chapterId
+
     fun openHighlight(id: Long) {
         state.update { it.copy(openHighlight = it.highlights.find { highlight -> highlight.id == id }) }
     }
@@ -601,9 +636,12 @@ class TextReaderViewModel(
         val hasNext: Boolean get() = section < sections.lastIndex || hasNextChapter
     }
 
-    private companion object {
-        const val SECTIONS_PER_SEARCH = 50
-        const val MAX_MATCHES = 200
-        const val LOAD_AHEAD_AT = 0.3f
+    companion object {
+        /** Sets the marks of comments apart from those of highlights, which are numbered. */
+        const val COMMENT_MARK = "c-"
+
+        private const val SECTIONS_PER_SEARCH = 50
+        private const val MAX_MATCHES = 200
+        private const val LOAD_AHEAD_AT = 0.3f
     }
 }

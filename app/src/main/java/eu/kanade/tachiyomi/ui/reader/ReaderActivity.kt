@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.PointF
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -26,10 +27,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -71,6 +74,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.presentation.circle.CircleReaderButton
+import eu.kanade.presentation.circle.CircleReaderSheets
 import eu.kanade.presentation.dictionary.DictionarySheet
 import eu.kanade.presentation.reader.DisplayRefreshHost
 import eu.kanade.presentation.reader.OrientationSelectDialog
@@ -90,6 +95,8 @@ import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
+import eu.kanade.tachiyomi.ui.circle.CircleReader
+import eu.kanade.tachiyomi.ui.circle.CircleReaderViewModel
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.paper.PaperReadingActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel.SetAsCoverResult.AddToLibraryFirst
@@ -103,6 +110,7 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.ui.reader.viewer.LocalPageColorFilter
+import eu.kanade.tachiyomi.ui.reader.viewer.LocalPagePins
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerEasing
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation.Action
@@ -136,6 +144,7 @@ import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.collectAsState
 import kotlin.time.Duration.Companion.seconds
@@ -159,6 +168,7 @@ class ReaderActivity : BaseActivity() {
     @Inject private lateinit var preferences: BasePreferences
 
     val viewModel by viewModels<ReaderViewModel> { graph.viewModelFactory }
+    private val circleViewModel by viewModels<CircleReaderViewModel> { graph.viewModelFactory }
     val settingsViewModel by viewModels<ReaderSettingsViewModel> {
         viewModelFactory { initializer { ReaderSettingsViewModel(viewModel, readerPreferences, preferences) } }
     }
@@ -234,6 +244,7 @@ class ReaderActivity : BaseActivity() {
                     }
                 }
             val navigation = settingsViewModel.navigation.collectAsState().value
+            val circle by circleViewModel.state.collectAsState()
 
             val backgroundColor = remember(general.theme) { Color(baseContext.readerBackgroundColor(general.theme)) }
             val colorOverlayBlendMode = remember(colorOverlayMode) {
@@ -280,7 +291,7 @@ class ReaderActivity : BaseActivity() {
                     }
                     .then(if (general.keepScreenOn || isAutoScrolling) Modifier.keepScreenOn() else Modifier),
             ) {
-                ReaderViewer()
+                CompositionLocalProvider(LocalPagePins provides circle.pins) { ReaderViewer() }
 
                 if (isAutoScrolling) {
                     AutoScroll()
@@ -304,6 +315,19 @@ class ReaderActivity : BaseActivity() {
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding(),
+                    )
+                }
+
+                val circlePlace = circlePlace(state).takeIf { circle.isOn && !state.menuVisible }
+                if (circlePlace != null) {
+                    CircleReaderButton(
+                        state = circle,
+                        place = circlePlace,
+                        onClick = { circleViewModel.show(circlePlace) },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .navigationBarsPadding()
+                            .padding(MaterialTheme.padding.medium),
                     )
                 }
 
@@ -331,6 +355,8 @@ class ReaderActivity : BaseActivity() {
                     },
                 )
             }
+
+            CircleReaderSheets(circle, circleViewModel)
 
             val onDismissRequest = viewModel::closeDialog
             when (val dialog = state.dialog) {
@@ -370,6 +396,10 @@ class ReaderActivity : BaseActivity() {
                 is ReaderViewModel.Dialog.PageActions -> {
                     ReaderPageActionsDialog(
                         onDismissRequest = onDismissRequest,
+                        onComment = {
+                            onDismissRequest()
+                            circleViewModel.composeOnPage(circlePlace(dialog.page), dialog.point)
+                        }.takeIf { circle.isOn },
                         onSetAsCover = viewModel::setAsCover,
                         onShare = viewModel::shareImage,
                         onSave = {
@@ -414,7 +444,7 @@ class ReaderActivity : BaseActivity() {
                         TextReaderActivity.newIntent(this, viewModel.mangaId, viewModel.initialChapterId)
                     ReaderViewModel.OtherReader.Paper -> PaperReadingActivity.newIntent(this, viewModel.mangaId)
                 }
-                startActivity(intent)
+                startActivity(CircleReader.copyExtras(from = getIntent(), to = intent))
                 finish()
             }
             .launchIn(lifecycleScope)
@@ -934,8 +964,24 @@ class ReaderActivity : BaseActivity() {
      * Called from the viewer whenever a [page] is long clicked. A bottom sheet with a list of
      * actions to perform is shown.
      */
-    fun onPageLongTap(page: ReaderPage) {
-        viewModel.openPageDialog(page)
+    fun onPageLongTap(page: ReaderPage, point: PointF? = null) {
+        viewModel.openPageDialog(page, point)
+    }
+
+    /** Called from the viewer when what a friend pinned to [page] is touched. */
+    fun onPinTap(page: ReaderPage) {
+        circleViewModel.show(circlePlace(page))
+    }
+
+    private fun circlePlace(page: ReaderPage) = CircleReaderViewModel.Sheet.Place(
+        chapterId = page.chapter.chapter.id,
+        page = page.index,
+        pageCount = page.chapter.pages?.size ?: 0,
+    )
+
+    private fun circlePlace(state: ReaderViewModel.State): CircleReaderViewModel.Sheet.Place? {
+        val page = state.currentChapter?.pages?.getOrNull(state.currentPage - 1) ?: return null
+        return circlePlace(page)
     }
 
     /**

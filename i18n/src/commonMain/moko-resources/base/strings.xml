@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Atreides</string>
+    <string name="app_name" translatable="false">Atreides Circle</string>
 
     <!-- Generic strings -->
     <string name="on">On</string>
@@ -1304,4 +1304,81 @@
     <string name="donationCampaign.paragraph3">Regardless, Mihon will continue to be maintained by me and the volunteers, and it will stay open source.</string>
     <string name="donationCampaign.contactPlatform">Discord</string>
     <string name="donationCampaign.dismiss">Dismiss</string>
+
+    <!-- Circle -->
+    <string name="library_type_circle">Circle</string>
+    <string name="circle_join_title">Read with your friends</string>
+    <string name="circle_join_info">Recommend manga, novels and books to each other, see how far everyone is, and leave comments on a line or a page. What you share stays on this phone until you send it to a friend.</string>
+    <string name="circle_your_name">Your name</string>
+    <string name="circle_join">Start</string>
+    <string name="circle_section_shelf">Our shelf</string>
+    <string name="circle_section_together">Together</string>
+    <string name="circle_section_notes">Notes</string>
+    <string name="circle_for_you">For you</string>
+    <string name="circle_shelf_empty">Nothing recommended yet. Open a title, then choose Share to Circle in its menu.</string>
+    <string name="circle_for_you_empty">Nobody recommended something to you in particular yet</string>
+    <string name="circle_together_empty">Nobody is reading anything yet. Open a title on the shelf and say where you are with it.</string>
+    <string name="circle_notes_empty">No comments yet. Open a title on the shelf and choose Read in Circle, then select a line or hold a page.</string>
+    <string name="circle_members">Members</string>
+    <string name="circle_you">%1$s (you)</string>
+    <string name="circle_member_updated">Last news: %1$s</string>
+    <string name="circle_rename">Change name</string>
+    <string name="circle_remove_confirm">Remove %1$s from the Circle on this phone? Everything they shared goes with them. You can add them again with their file.</string>
+    <string name="circle_send_page">Send my Circle file</string>
+    <string name="circle_add_page">Add a friend\'s Circle file</string>
+    <string name="circle_exchange_info">Friends see your news once you send them your Circle file, for example on WhatsApp, and they add it here. Send it again whenever you have more to share.</string>
+    <string name="circle_page_new_title">Let %1$s in?</string>
+    <string name="circle_page_new_info">Add them only if this file came from your friend. They join your Circle on this phone.</string>
+    <string name="circle_page_updated">Added the latest from %1$s</string>
+    <string name="circle_page_nothing_new">Nothing new from %1$s</string>
+    <string name="circle_page_mine">That is your own Circle file. Send it to a friend instead.</string>
+    <string name="circle_page_invalid">That isn\'t a Circle file</string>
+    <string name="circle_share">Share to Circle</string>
+    <string name="circle_share_note">Why should they read it?</string>
+    <string name="circle_share_rating">Your rating</string>
+    <string name="circle_share_no_rating">None</string>
+    <string name="circle_rating">%1$d/10</string>
+    <string name="circle_share_for">For</string>
+    <string name="circle_share_everyone">Everyone</string>
+    <string name="circle_unshare">Take back</string>
+    <string name="circle_recommended_by">Recommended by %1$s</string>
+    <string name="circle_recommended_to">For %1$s</string>
+    <string name="circle_my_status">Where are you with it?</string>
+    <string name="circle_status_interested">Interested</string>
+    <string name="circle_status_planned">Plan to read</string>
+    <string name="circle_status_reading">Reading</string>
+    <string name="circle_status_completed">Completed</string>
+    <string name="circle_status_dropped">Dropped</string>
+    <string name="circle_read">Read in Circle</string>
+    <string name="circle_open_title">Open in my library</string>
+    <string name="circle_find_title">Find it to read</string>
+    <string name="circle_find_book">You need your own copy of this book to read it here</string>
+    <string name="circle_discussion">Discussion</string>
+    <string name="circle_discussion_empty">Be the first to say something</string>
+    <string name="circle_comment">Comment</string>
+    <string name="circle_comment_label">Your comment</string>
+    <string name="circle_comment_page">Comment on this page</string>
+    <string name="circle_comment_chapter">Comment on this chapter</string>
+    <string name="circle_no_comments_here">No comments here yet</string>
+    <string name="circle_opening">When can friends open it?</string>
+    <string name="circle_opening_now">Right away</string>
+    <string name="circle_opening_there">Once they get here</string>
+    <string name="circle_opening_read">Once they finish the chapter</string>
+    <string name="circle_opening_chapter">After a chapter</string>
+    <string name="circle_opening_date">On a date</string>
+    <string name="circle_chapter_number">Chapter number</string>
+    <string name="circle_locked">%1$s left a comment</string>
+    <string name="circle_opens_on">Opens: %1$s</string>
+    <string name="circle_opens_after">Opens once you have read chapter %1$s</string>
+    <string name="circle_opens_there">You haven\'t read this far yet</string>
+    <string name="circle_reveal">Show anyway</string>
+    <string name="circle_reply">Reply</string>
+    <string name="circle_send">Post</string>
+    <string name="circle_resolve">Mark as settled</string>
+    <string name="circle_reopen">Reopen</string>
+    <string name="circle_resolved">Settled</string>
+    <string name="circle_go_there">Go there</string>
+    <string name="circle_chapter_missing">Your copy doesn\'t have that chapter</string>
+    <string name="circle_delete_confirm">Delete this comment? This can\'t be undone.</string>
+    <string name="circle_place_page">%1$s · Page %2$d</string>
 </resources>

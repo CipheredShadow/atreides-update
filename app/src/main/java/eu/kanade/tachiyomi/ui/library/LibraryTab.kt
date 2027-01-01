@@ -13,8 +13,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +29,7 @@ import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
+import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.library.DeleteLibraryMangaDialog
 import eu.kanade.presentation.library.LibrarySettingsDialog
 import eu.kanade.presentation.library.components.LibraryContent
@@ -33,6 +37,7 @@ import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.library.components.LibraryTypeSelector
 import eu.kanade.presentation.manga.components.LibraryBottomActionMenu
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
+import eu.kanade.tachiyomi.ui.circle.CircleTab
 import eu.kanade.tachiyomi.ui.home.ShowBottomNavEvent
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -69,6 +74,7 @@ fun LibraryTab() {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    var showsCircle by rememberSaveable { mutableStateOf(false) }
 
     val onClickRefresh: suspend (Category?) -> Boolean = { category ->
         val started = LibraryUpdateWorker.startNow(context.workManager, category)
@@ -85,6 +91,10 @@ fun LibraryTab() {
 
     Scaffold(
         topBar = { scrollBehavior ->
+            if (showsCircle) {
+                AppBar(title = stringResource(MR.strings.label_library))
+                return@Scaffold
+            }
             val title = state.getToolbarTitle(
                 defaultTitle = stringResource(MR.strings.label_library),
                 defaultCategoryTitle = stringResource(MR.strings.label_default),
@@ -148,8 +158,16 @@ fun LibraryTab() {
                 bottom = scaffoldPadding.calculateBottomPadding(),
             )
             LibraryTypeSelector(
-                selected = state.libraryData.contentType,
-                onSelect = viewModel::setContentType,
+                selected = state.libraryData.contentType.takeUnless { showsCircle },
+                onSelect = { type ->
+                    showsCircle = type == null
+                    if (type == null) {
+                        viewModel.clearSelection()
+                        viewModel.search(null)
+                    } else {
+                        viewModel.setContentType(type)
+                    }
+                },
                 modifier = Modifier
                     .padding(
                         start = contentPadding.calculateStartPadding(layoutDirection),
@@ -158,6 +176,7 @@ fun LibraryTab() {
                     .padding(horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small),
             )
             when {
+                showsCircle -> CircleTab(contentPadding)
                 state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
                     EmptyScreen(
                         stringRes = MR.strings.information_empty_library,
@@ -265,11 +284,12 @@ fun LibraryTab() {
     ReportDrawnWhen { !state.isLoading }
 
     ResultEffect<LibrarySearchEvent> {
+        showsCircle = false
         viewModel.search(it.query)
     }
 
     ResultEffect<Unit>(resultKey = TopLevelRoute.Library.reselectEventKey) {
-        viewModel.showSettingsDialog()
+        if (!showsCircle) viewModel.showSettingsDialog()
     }
 }
 

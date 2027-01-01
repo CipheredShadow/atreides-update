@@ -17,6 +17,7 @@ import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.viewpager.widget.ViewPager
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.ui.circle.PagePins
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
@@ -24,6 +25,7 @@ import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import eu.kanade.tachiyomi.ui.reader.setting.GeneralSettings
 import eu.kanade.tachiyomi.ui.reader.viewer.LocalPageColorFilter
+import eu.kanade.tachiyomi.ui.reader.viewer.LocalPagePins
 import eu.kanade.tachiyomi.ui.reader.viewer.PagedSettings
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView.ZoomStartPosition
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
@@ -115,7 +117,12 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
         pager.id = R.id.reader_pager
         pager.adapter = adapter
         pager.addOnPageChangeListener(pagerListener)
-        pager.tapListener = { event ->
+        pager.tapListener = tap@{ event ->
+            val pinned = (adapter.items.getOrNull(pager.currentItem) as? ReaderPage)?.let(::getPageHolder)
+            if (pinned?.hasPinAt(event.x + pager.scrollX - pinned.left, event.y + pager.scrollY - pinned.top) == true) {
+                activity.onPinTap(pinned.item)
+                return@tap
+            }
             val viewPosition = IntArray(2)
             pager.getLocationOnScreen(viewPosition)
             val viewPositionRelativeToWindow = IntArray(2)
@@ -126,11 +133,16 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
             )
             activity.onViewerTap(pos)
         }
-        pager.longTapListener = f@{
+        pager.longTapListener = f@{ event ->
             if (activity.viewModel.state.value.menuVisible || general.longTapEnabled) {
                 val item = adapter.items.getOrNull(pager.currentItem)
                 if (item is ReaderPage) {
-                    activity.onPageLongTap(item)
+                    val holder = getPageHolder(item)
+                    val point = holder?.pointAt(
+                        x = event.x + pager.scrollX - holder.left,
+                        y = event.y + pager.scrollY - holder.top,
+                    )
+                    activity.onPageLongTap(item, point)
                     return@f true
                 }
             }
@@ -171,14 +183,22 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     var pageColorFilter: ColorFilter? = null
         private set
 
+    var pagePins = PagePins()
+        private set
+
     @Composable
     override fun Content(modifier: Modifier) {
         val filter = LocalPageColorFilter.current
         val pageFilter = remember(filter) { filter?.asAndroidColorFilter() }
+        val newPins = LocalPagePins.current
         SideEffect {
             pageColorFilter = pageFilter
+            pagePins = newPins
             // The pager keeps every page it holds as a child.
-            pager.children.filterIsInstance<PagerPageHolder>().forEach { it.pageColorFilter = pageFilter }
+            pager.children.filterIsInstance<PagerPageHolder>().forEach {
+                it.pageColorFilter = pageFilter
+                it.pins = newPins
+            }
         }
         AndroidView(
             factory = { context -> DisallowInterceptBarrier(context).apply { addView(pager) } },

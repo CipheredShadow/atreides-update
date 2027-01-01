@@ -162,7 +162,7 @@ object TextReaderHtml {
         html { overflow-x: hidden; word-wrap: break-word; }
         body {
           margin: 0;
-          padding: 24px var(--reader-margin) 40px;
+          padding: 24px var(--reader-margin) var(--reader-end, 40px);
           font-size: var(--reader-font-size);
           line-height: var(--reader-line-height);
           font-family: var(--reader-font);
@@ -180,6 +180,7 @@ object TextReaderHtml {
         table { display: block; overflow-x: auto; border-collapse: collapse; }
         td, th { padding: 10px; border: 1px solid; }
         mark[data-highlight] { color: inherit; }
+        mark[data-highlight^='c-'] { border-bottom: 2px solid var(--reader-accent); }
         mark[data-found] { color: var(--reader-background); background: var(--reader-accent); border-radius: 3px; }
         mark[data-spoken] {
           color: inherit; background: none;

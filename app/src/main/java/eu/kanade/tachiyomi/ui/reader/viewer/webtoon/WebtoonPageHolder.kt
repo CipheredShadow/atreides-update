@@ -86,6 +86,9 @@ class WebtoonPageHolder(
      */
     fun bind(page: ReaderPage) {
         this.page = page
+        frame.page = page
+        frame.pins = viewer.pagePins
+        frame.showsWholePage = !viewer.simpleLongStrip.page.changesPages
         frame.pageColorFilter = viewer.pageColorFilter
         loadJob?.cancel()
         loadJob = scope.launch { loadPageAndProcessStatus() }

@@ -16,6 +16,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import eu.kanade.presentation.notebook.marker
 import eu.kanade.tachiyomi.R
@@ -23,11 +24,13 @@ import eu.kanade.tachiyomi.ui.textreader.ReadAloud
 import eu.kanade.tachiyomi.ui.textreader.TextReaderHtml
 import eu.kanade.tachiyomi.ui.textreader.TextReaderPreferences
 import eu.kanade.tachiyomi.ui.textreader.TextReaderViewModel
+import eu.kanade.tachiyomi.ui.textreader.TextReaderViewModel.Companion.COMMENT_MARK
 import eu.kanade.tachiyomi.util.system.toast
 import org.json.JSONArray
 import org.json.JSONObject
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.ImageUtil
+import tachiyomi.domain.circle.model.CircleThread
 import tachiyomi.domain.highlight.model.Highlight
 import tachiyomi.i18n.MR
 import java.io.ByteArrayInputStream
@@ -36,6 +39,7 @@ import java.util.UUID
 /**
  * Shows one section of a book.
  *
+ * @param circle what can be done with what friends wrote, or null when it wasn't opened through the Circle.
  * @param onRendererGone called when the system ended the process that draws the page, after which this view is of no
  * use anymore. It is told whether a page was shown by then.
  */
@@ -43,6 +47,7 @@ import java.util.UUID
 class TextReaderWebView(
     context: Context,
     private val viewModel: TextReaderViewModel,
+    private val circle: CircleActions?,
     private val onOpenExternalLink: (String) -> Unit,
     private val onRendererGone: (wasShown: Boolean) -> Unit,
 ) : WebView(context) {
@@ -51,6 +56,7 @@ class TextReaderWebView(
     private var pageId = 0
     private var style: TextReaderPreferences.Style? = null
     private var highlights: List<Highlight> = emptyList()
+    private var comments: List<CircleThread> = emptyList()
 
     /** What the page paints, which it asks for itself, since it can be ready before or after they are. */
     @Volatile
@@ -88,15 +94,17 @@ class TextReaderWebView(
         page: TextReaderViewModel.Page,
         newStyle: TextReaderPreferences.Style,
         newHighlights: List<Highlight>,
+        newComments: List<CircleThread>,
         nextLabel: String?,
     ) {
-        if (newHighlights != highlights) {
+        if (newHighlights != highlights || newComments != comments) {
             highlights = newHighlights
-            highlightsJson = newHighlights.toJson()
+            comments = newComments
+            highlightsJson = JSONArray(newHighlights.toJson() + newComments.commentsToJson()).toString()
             if (page.id == pageId) evaluateJavascript("window.paintHighlights && paintHighlights()", null)
         }
         if (page.id == pageId) {
-            if (newStyle != style) evaluateJavascript("applyStyle(${JSONObject.quote(newStyle.css)})", null)
+            if (newStyle != style) evaluateJavascript("applyStyle(${JSONObject.quote(cssOf(newStyle))})", null)
             style = newStyle
             return
         }
@@ -106,7 +114,7 @@ class TextReaderWebView(
         setBackgroundColor(newStyle.theme.background.toInt())
         val html = TextReaderHtml.page(
             body = page.html,
-            style = newStyle.css,
+            style = cssOf(newStyle),
             fraction = viewModel.place.fraction,
             anchor = page.anchor,
             found = page.found,
@@ -115,6 +123,10 @@ class TextReaderWebView(
         )
         loadDataWithBaseURL(TextReaderHtml.BASE_URL, html, "text/html", "utf-8", null)
     }
+
+    /** Leaves room to scroll the end of a chapter clear of the button that the Circle adds. */
+    private fun cssOf(style: TextReaderPreferences.Style): String =
+        if (circle == null) style.css else "${style.css};--reader-end:112px"
 
     fun setReadingAloud(isOn: Boolean) {
         if (isOn == isReadingAloud) return
@@ -154,17 +166,22 @@ class TextReaderWebView(
         evaluateJavascript("turnPage($direction)", null)
     }
 
-    private fun List<Highlight>.toJson(): String = JSONArray(
-        mapNotNull { highlight ->
-            val range = highlight.range ?: return@mapNotNull null
-            JSONObject()
-                .put("id", highlight.id)
-                .put("start", range.start)
-                .put("end", range.end)
-                .put("quote", highlight.quote)
-                .put("color", highlight.color.marker.toArgb().toCssColor())
-        },
-    ).toString()
+    private fun List<Highlight>.toJson(): List<JSONObject> = mapNotNull { highlight ->
+        val range = highlight.range ?: return@mapNotNull null
+        markJson(highlight.id.toString(), range.start, range.end, highlight.quote, highlight.color.marker)
+    }
+
+    private fun List<CircleThread>.commentsToJson(): List<JSONObject> = mapNotNull { thread ->
+        val spot = thread.comment.value.anchor?.text ?: return@mapNotNull null
+        markJson(COMMENT_MARK + thread.id, spot.start, spot.end, spot.quote, Color.Transparent)
+    }
+
+    private fun markJson(id: String, start: Int, end: Int, quote: String, color: Color) = JSONObject()
+        .put("id", id)
+        .put("start", start)
+        .put("end", end)
+        .put("quote", quote)
+        .put("color", color.toArgb().toCssColor())
 
     private fun Int.toCssColor(): String = "#%06x%02x".format(this and 0xFFFFFF, this ushr 24)
 
@@ -181,6 +198,19 @@ class TextReaderWebView(
                 quote = selection.getString("quote"),
                 fraction = selection.getDouble("fraction").toFloat(),
                 withNote = withNote,
+            )
+        }
+    }
+
+    private fun commentOnSelection() {
+        evaluateJavascript("takeSelection()") { result ->
+            if (result == "null") return@evaluateJavascript
+            val selection = JSONObject(result)
+            circle?.onComment(
+                selection.getInt("start"),
+                selection.getInt("end"),
+                selection.getString("quote"),
+                selection.getDouble("fraction").toFloat(),
             )
         }
     }
@@ -207,6 +237,10 @@ class TextReaderWebView(
         }
 
         private fun addTo(menu: Menu) {
+            if (circle != null) {
+                menu.add(Menu.NONE, COMMENT_ID, 0, context.stringResource(MR.strings.circle_comment))
+                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            }
             // The rest is hidden behind a button when it doesn't fit
             menu.add(Menu.NONE, DEFINE_ID, 0, context.stringResource(MR.strings.dictionary_define))
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
@@ -218,6 +252,7 @@ class TextReaderWebView(
 
         override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
             when (item.itemId) {
+                COMMENT_ID -> commentOnSelection()
                 DEFINE_ID -> defineSelection()
                 HIGHLIGHT_ID -> highlightSelection(withNote = false)
                 NOTE_ID -> highlightSelection(withNote = true)
@@ -270,7 +305,13 @@ class TextReaderWebView(
 
         @JavascriptInterface
         fun onHighlight(id: String) {
-            main.post { viewModel.openHighlight(id.toLong()) }
+            main.post {
+                if (id.startsWith(COMMENT_MARK)) {
+                    circle?.onOpen(id.removePrefix(COMMENT_MARK))
+                } else {
+                    viewModel.openHighlight(id.toLong())
+                }
+            }
         }
     }
 
@@ -331,7 +372,14 @@ class TextReaderWebView(
 
     private class Passage(val start: Int, val end: Int, val text: String)
 
+    interface CircleActions {
+        fun onComment(start: Int, end: Int, quote: String, fraction: Float)
+
+        fun onOpen(threadId: String)
+    }
+
     private companion object {
+        val COMMENT_ID = generateViewId()
         val DEFINE_ID = generateViewId()
         val HIGHLIGHT_ID = generateViewId()
         val NOTE_ID = generateViewId()

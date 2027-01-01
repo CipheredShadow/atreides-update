@@ -8,4 +8,7 @@ interface DualPageSettings {
     val dualPageInvert: Boolean
     val dualPageRotateToFit: Boolean
     val dualPageRotateToFitInvert: Boolean
+
+    /** Whether a page can be shown in parts or turned. */
+    val changesPages: Boolean get() = dualPageSplit || dualPageRotateToFit
 }

@@ -115,6 +115,13 @@ data object HistoryRoute : NavKey
 @Serializable
 data object NotebookRoute : NavKey
 
+/** @param key names the title among those of the Circle. */
+@Serializable
+data class CircleTitleRoute(val key: String) : NavKey
+
+@Serializable
+data class ShareToCircleRoute(val mangaId: Long) : NavKey
+
 @Serializable
 data object DictionaryRoute : NavKey
 
