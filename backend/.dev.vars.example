@@ -1,0 +1,2 @@
+# Copy to .dev.vars for a server on this computer. Never commit that copy.
+SETUP_KEY=choose-a-long-random-text

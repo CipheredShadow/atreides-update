@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "atreides-circle",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Request logs could hold what friends write to each other
+  "observability": { "enabled": false },
+  "durable_objects": {
+    "bindings": [{ "name": "CIRCLE", "class_name": "CircleRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CircleRoom"] }]
+}

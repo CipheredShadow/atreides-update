@@ -1,0 +1,96 @@
+import kotlin.Boolean;
+import kotlin.Int;
+
+-- The one row says which Circle this device belongs to, and how much of it was fetched
+CREATE TABLE circle_account(
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    server TEXT NOT NULL,
+    member_id TEXT NOT NULL,
+    epoch TEXT NOT NULL,
+    cursor INTEGER NOT NULL
+);
+
+-- What the server holds, without what is on its way there
+CREATE TABLE circle_record(
+    id TEXT NOT NULL PRIMARY KEY,
+    kind TEXT NOT NULL,
+    author TEXT NOT NULL,
+    rev INTEGER AS Int NOT NULL,
+    audience TEXT,
+    is_closed INTEGER AS Boolean NOT NULL,
+    body TEXT NOT NULL
+);
+
+-- What the user did that the server hasn't confirmed yet, in the order it was done
+CREATE TABLE circle_op(
+    position INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    op TEXT NOT NULL UNIQUE,
+    type TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    record_id TEXT NOT NULL,
+    rev INTEGER AS Int,
+    body TEXT,
+    audience TEXT,
+    -- Why the server will never take it
+    refusal TEXT
+);
+
+getAccount:
+SELECT server, member_id, epoch, cursor
+FROM circle_account;
+
+setAccount:
+INSERT OR REPLACE INTO circle_account(id, server, member_id, epoch, cursor)
+VALUES (1, :server, :memberId, '', 0);
+
+setEpoch:
+UPDATE circle_account
+SET epoch = :epoch,
+    cursor = 0;
+
+setCursor:
+UPDATE circle_account
+SET cursor = :cursor;
+
+deleteAccount:
+DELETE FROM circle_account;
+
+getRecords:
+SELECT id, kind, author, rev, audience, is_closed, body
+FROM circle_record;
+
+putRecord:
+INSERT OR REPLACE INTO circle_record(id, kind, author, rev, audience, is_closed, body)
+VALUES (:id, :kind, :author, :rev, :audience, :isClosed, :body);
+
+deleteRecord:
+DELETE FROM circle_record
+WHERE id = :id;
+
+deleteRecords:
+DELETE FROM circle_record;
+
+getOps:
+SELECT op, type, kind, record_id, rev, body, audience, refusal
+FROM circle_op
+ORDER BY position;
+
+insertOp:
+INSERT INTO circle_op(op, type, kind, record_id, rev, body, audience)
+VALUES (:op, :type, :kind, :recordId, :rev, :body, :audience);
+
+refuseOp:
+UPDATE circle_op
+SET refusal = :refusal
+WHERE op = :op;
+
+deleteOp:
+DELETE FROM circle_op
+WHERE op = :op;
+
+deleteOpsOf:
+DELETE FROM circle_op
+WHERE record_id = :recordId;
+
+deleteOps:
+DELETE FROM circle_op;

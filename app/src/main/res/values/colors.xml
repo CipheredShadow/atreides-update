@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash">#FAF7EE</color>
+    <color name="splash_leaf">#2C6442</color>
+    <color name="splash_accent">#D9962B</color>
+    <bool name="splash_is_light">true</bool>
+
+    <color name="accent">#2C6442</color>
+    <color name="icon_background">#7A3E1D</color>
+    <color name="circle_pin">#B5541C</color>
+</resources>

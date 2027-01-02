@@ -1,0 +1,94 @@
+name: iOS
+
+on:
+  push:
+    # ios-check also takes screenshots and loads every novel plugin, which takes longer
+    branches: [ios, ios-check]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: ios
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ios/packages
+          key: packages-${{ hashFiles('ios/project.yml') }}
+      - name: Create the project
+        run: |
+          brew install --quiet xcodegen
+          xcodegen generate --quiet
+      - name: Choose a simulator
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          devices = [d for r, l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for d in l if d['name'].startswith('iPhone')]
+          print(next((d for d in devices if d['name'] == 'iPhone 16 Pro'), devices[-1])['udid'])")
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE" || true
+      - name: Get the novel plugins
+        if: github.ref_name == 'ios-check'
+        run: |
+          mkdir -p /tmp/novel-plugins
+          curl -fsSL https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/.dist/plugins.min.json -o /tmp/plugins.json
+          python3 -c "
+          import json
+          for p in json.load(open('/tmp/plugins.json')): print('url = \"%s\"\noutput = \"/tmp/novel-plugins/%s.js\"' % (p['url'].replace(' ', '%20'), p['id'].replace('/', '_')))" > /tmp/plugins.txt
+          curl -gfsSL --parallel --retry 3 -K /tmp/plugins.txt || true
+          ls /tmp/novel-plugins | wc -l
+      - name: Test
+        run: |
+          xcodebuild test -project Atreides.xcodeproj -scheme Atreides -destination "id=$DEVICE" -derivedDataPath build/sim \
+            -clonedSourcePackagesDirPath packages CODE_SIGNING_ALLOWED=NO -IDEBuildingContinueBuildingAfterErrors=YES > build.log 2>&1 || true
+          grep -E "error:|warning: .*Atreides|Test Case.*(passed|failed|skipped)|PLUGINS|TEST |Fatal" build.log | sort -u | head -150
+          grep -q "TEST SUCCEEDED" build.log
+      - name: Take screenshots
+        if: ${{ !cancelled() && github.ref_name == 'ios-check' }}
+        run: bash ci/screenshots.sh "$DEVICE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test
+          path: |
+            ios/shots
+            ios/build.log
+            /tmp/atreides-exchange
+
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ios/packages
+          key: packages-${{ hashFiles('ios/project.yml') }}
+      - name: Build for iPhone
+        run: |
+          brew install --quiet xcodegen
+          xcodegen generate --quiet
+          xcodebuild build -project Atreides.xcodeproj -scheme Atreides -configuration Release -destination "generic/platform=iOS" \
+            -derivedDataPath build/device -clonedSourcePackagesDirPath packages CODE_SIGNING_ALLOWED=NO -IDEBuildingContinueBuildingAfterErrors=YES > device.log 2>&1 || true
+          grep -E "error:|BUILD " device.log | sort -u | head -80
+          grep -q "BUILD SUCCEEDED" device.log
+          mkdir -p Payload
+          cp -R build/device/Build/Products/Release-iphoneos/Atreides.app Payload/
+          zip -qry Atreides.ipa Payload
+          ls -la Atreides.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: ios/Atreides.ipa

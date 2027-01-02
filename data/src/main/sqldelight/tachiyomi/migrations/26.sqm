@@ -1,0 +1,29 @@
+CREATE TABLE circle_account(
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    server TEXT NOT NULL,
+    member_id TEXT NOT NULL,
+    epoch TEXT NOT NULL,
+    cursor INTEGER NOT NULL
+);
+
+CREATE TABLE circle_record(
+    id TEXT NOT NULL PRIMARY KEY,
+    kind TEXT NOT NULL,
+    author TEXT NOT NULL,
+    rev INTEGER NOT NULL,
+    audience TEXT,
+    is_closed INTEGER NOT NULL,
+    body TEXT NOT NULL
+);
+
+CREATE TABLE circle_op(
+    position INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    op TEXT NOT NULL UNIQUE,
+    type TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    record_id TEXT NOT NULL,
+    rev INTEGER,
+    body TEXT,
+    audience TEXT,
+    refusal TEXT
+);

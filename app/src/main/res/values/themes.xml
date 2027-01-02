@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!--============-->
+    <!-- Base Theme -->
+    <!--============-->
+
+    <!--== Theme Base ==-->
+    <style name="Base.Theme.Folivai" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Disallow "Force dark theme" -->
+        <item name="android:forceDarkAllowed" tools:targetApi="Q">false</item>
+
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/folivai_primary</item>
+        <item name="colorOnPrimary">@color/folivai_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/folivai_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/folivai_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/folivai_inversePrimary</item>
+        <item name="colorSecondary">@color/folivai_secondary</item>
+        <item name="colorOnSecondary">@color/folivai_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/folivai_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/folivai_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/folivai_tertiary</item>
+        <item name="colorOnTertiary">@color/folivai_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/folivai_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/folivai_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/folivai_background</item>
+        <item name="colorOnBackground">@color/folivai_onBackground</item>
+        <item name="colorSurface">@color/folivai_surface</item>
+        <item name="colorOnSurface">@color/folivai_onSurface</item>
+        <item name="colorSurfaceVariant">@color/folivai_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/folivai_onSurfaceVariant</item>
+        <item name="elevationOverlayColor">@color/folivai_surfaceTint</item>
+        <item name="colorSurfaceInverse">@color/folivai_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/folivai_inverseOnSurface</item>
+        <item name="colorError">@color/folivai_error</item>
+        <item name="colorOnError">@color/folivai_onError</item>
+        <item name="colorErrorContainer">@color/folivai_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/folivai_onErrorContainer</item>
+        <item name="colorOutline">@color/folivai_outline</item>
+        <item name="colorOutlineVariant">@color/folivai_outlineVariant</item>
+        <item name="colorSurfaceContainer">@color/folivai_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/folivai_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/folivai_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/folivai_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/folivai_surfaceContainerLowest</item>
+
+        <item name="android:divider">@color/divider_default</item>
+        <item name="android:listDivider">@drawable/line_divider</item>
+        <item name="materialDividerStyle">@style/Widget.Folivai.MaterialDivider</item>
+
+        <!-- Ripples -->
+        <item name="colorControlHighlight">?attr/colorSurfaceVariant</item>
+
+        <!-- Handles RTL Text -->
+        <item name="android:textAlignment">gravity</item>
+        <item name="android:textDirection">locale</item>
+
+        <!-- Themes -->
+        <item name="android:windowLightStatusBar">@bool/lightStatusBar</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/amoled_surface</item>
+        <item name="android:navigationBarDividerColor" tools:targetApi="o_mr1">@null</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="Q">false</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="Q">false</item>
+        <item name="android:itemTextAppearance">@style/TextAppearance.Widget.Menu</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Folivai.MaterialAlertDialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.Folivai.MaterialAlertDialog</item>
+        <item name="textAppearanceButton">@style/TextAppearance.Widget.Button</item>
+        <item name="android:buttonStyle">?attr/borderlessButtonStyle</item>
+        <item name="android:backgroundDimAmount">0.32</item>
+        <item name="windowActionModeOverlay">true</item>
+        <item name="actionOverflowButtonStyle">@style/Theme.Folivai.ActionButton.Overflow</item>
+        <item name="textInputStyle">@style/Widget.Material3.TextInputLayout.OutlinedBox</item>
+        <item name="appBarLayoutStyle">@style/Widget.Material3.AppBarLayout</item>
+        <item name="toolbarStyle">@style/Widget.Material3.Toolbar.Surface</item>
+        <item name="switchStyle">@style/Widget.Folivai.Switch</item>
+        <item name="materialSwitchStyle">@style/Widget.Material3.CompoundButton.MaterialSwitch</item>
+        <item name="materialCardViewStyle">@style/Widget.Material3.CardView.Elevated</item>
+    </style>
+
+    <!--== Default Theme ==-->
+    <style name="Theme.Folivai" parent="Base.Theme.Folivai" />
+
+    <!-- Monet theme only support S+ -->
+    <style name="Theme.Folivai.Monet" />
+
+    <!--== Berry Theme ==-->
+    <style name="Theme.Folivai.Berry">
+        <item name="colorPrimary">@color/berry_primary</item>
+        <item name="colorOnPrimary">@color/berry_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/berry_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/berry_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/berry_inversePrimary</item>
+        <item name="colorSecondary">@color/berry_secondary</item>
+        <item name="colorOnSecondary">@color/berry_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/berry_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/berry_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/berry_tertiary</item>
+        <item name="colorOnTertiary">@color/berry_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/berry_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/berry_onTertiaryContainer</item>
+        <item name="elevationOverlayColor">@color/berry_surfaceTint</item>
+    </style>
+
+    <!--== Ink Theme ==-->
+    <style name="Theme.Folivai.Ink">
+        <item name="colorPrimary">@color/ink_primary</item>
+        <item name="colorOnPrimary">@color/ink_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/ink_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/ink_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/ink_inversePrimary</item>
+        <item name="colorSecondary">@color/ink_secondary</item>
+        <item name="colorOnSecondary">@color/ink_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/ink_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/ink_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/ink_tertiary</item>
+        <item name="colorOnTertiary">@color/ink_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/ink_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/ink_onTertiaryContainer</item>
+        <item name="elevationOverlayColor">@color/ink_surfaceTint</item>
+    </style>
+
+    <!--== AMOLED Mode Overlay ==-->
+    <style name="ThemeOverlay.Folivai.Amoled" parent="" />
+
+    <!--===============-->
+    <!-- Launch Screen -->
+    <!--===============-->
+
+    <!--== Splash Theme ==-->
+    <style name="Theme.Folivai.SplashScreen" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_folivai_splash</item>
+        <item name="windowSplashScreenBackground">@color/splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.Folivai</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">@bool/splash_is_light</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">@bool/splash_is_light</item>
+    </style>
+
+</resources>
